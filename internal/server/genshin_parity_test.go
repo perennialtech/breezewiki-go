@@ -127,3 +127,58 @@ func TestHomepageReadViews(t *testing.T) {
 		t.Fatalf("edit handoff %d %s", res.Code, res.Header().Get("Location"))
 	}
 }
+
+func TestReadViewNavigationAndMediaWikiViews(t *testing.T) {
+	nav := map[string]any{"query": map[string]any{"allmessages": []any{map[string]any{
+		"content": "*Character|Characters",
+	}}}}
+	s, _ := mockServer(t, nil, func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch {
+		case q.Get("meta") == "allmessages":
+			_ = json.NewEncoder(w).Encode(nav)
+		case q.Get("action") == "parse" && q.Get("oldid") == "2216140":
+			_, _ = io.WriteString(w, `{"parse":{"title":"Quest","text":"<p>Archived quest revision</p>"}}`)
+		case q.Get("action") == "compare":
+			if q.Get("fromrev") == "2216140" && q.Get("torelative") == "prev" {
+				_, _ = io.WriteString(w, `{"compare":{"fromtitle":"Quest","totitle":"Quest","fromrevid":2216139,"torevid":2216140,"body":"<tr><td>Old</td><td>New</td></tr>"}}`)
+				return
+			}
+			if q.Get("fromrev") == "100" && q.Get("torev") == "200" {
+				_, _ = io.WriteString(w, `{"compare":{"fromtitle":"Quest","totitle":"Quest","fromrevid":100,"torevid":200,"body":"<tr><td>A</td><td>B</td></tr>"}}`)
+				return
+			}
+			t.Errorf("unexpected compare query: %s", q.Encode())
+		case q.Get("prop") == "info|revisions|categories|langlinks":
+			_, _ = io.WriteString(w, `{"query":{"pages":[{"pageid":42,"ns":0,"title":"Genshin Impact Wiki","contentmodel":"wikitext","pagelanguage":"en","length":1234,"displaytitle":"Genshin Impact Wiki","protection":[{"type":"edit","level":"sysop","expiry":"infinity"}],"revisions":[{"revid":999,"timestamp":"2026-11-30T10:00:00Z","user":"Editor"}],"categories":[{"title":"Category:Genshin Impact Wiki"}]}]}}`)
+		default:
+			upstreamAPI(w, r)
+		}
+	})
+
+	perm := response(s, "GET", "/genshin-impact/wiki/Special:PermanentLink/2216140", nil, nil)
+	for _, want := range []string{"Archived quest revision", "Revision 2216140", `<ul class="bw-wiki-navigation">`, `/genshin-impact/wiki/Character`} {
+		if perm.Code != 200 || !strings.Contains(perm.Body.String(), want) {
+			t.Errorf("PermanentLink %d missing %q", perm.Code, want)
+		}
+	}
+
+	diff1 := response(s, "GET", "/genshin-impact/wiki/Special:Diff/2216140", nil, nil)
+	for _, want := range []string{"Changes to Quest", "<tr><td>Old</td><td>New</td></tr>", `<ul class="bw-wiki-navigation">`} {
+		if diff1.Code != 200 || !strings.Contains(diff1.Body.String(), want) {
+			t.Errorf("Special:Diff single %d missing %q", diff1.Code, want)
+		}
+	}
+
+	diff2 := response(s, "GET", "/genshin-impact/wiki/Special:Diff/100/200", nil, nil)
+	if diff2.Code != 200 || !strings.Contains(diff2.Body.String(), "<tr><td>A</td><td>B</td></tr>") {
+		t.Errorf("Special:Diff range %d", diff2.Code)
+	}
+
+	info := response(s, "GET", "/genshin-impact/wiki/Genshin_Impact_Wiki?action=info", nil, nil)
+	for _, want := range []string{"Information for Genshin Impact Wiki", "Page ID", "42", "edit: sysop", `href="/genshin-impact/wiki/User:Editor"`, `href="/genshin-impact/wiki/Category:Genshin_Impact_Wiki"`, `<ul class="bw-wiki-navigation">`} {
+		if info.Code != 200 || !strings.Contains(info.Body.String(), want) {
+			t.Errorf("action=info %d missing %q", info.Code, want)
+		}
+	}
+}

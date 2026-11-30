@@ -331,7 +331,16 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request, wiki, lang, title,
 		s.internalError(w, err)
 		return
 	}
-	s.layout(w, r, wiki, lang, title, source, rewritten, head, "", siteinfo)
+	navigation := ""
+	if hasWikiNavigation(wiki, lang) {
+		var err error
+		navigation, err = rewriteContent(articleNavigation(wiki, lang, title, siteinfo, s.loadNavigation(r, wiki), nil), wiki, lang, false)
+		if err != nil {
+			s.internalError(w, err)
+			return
+		}
+	}
+	s.layout(w, r, wiki, lang, title, source, rewritten, head, navigation, siteinfo)
 }
 func (s *Server) layout(w http.ResponseWriter, r *http.Request, wiki, lang, title, source, content, head, navigation string, siteinfo map[string]any) {
 	out, err := s.pageHTML(r, wiki, lang, title, source, content, head, navigation, siteinfo)
