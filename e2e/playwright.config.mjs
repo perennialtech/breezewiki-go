@@ -8,12 +8,12 @@ const serverCommand = process.env.E2E_SERVER_BIN
 
 export default defineConfig({
   testDir: "./tests",
-  // Keep each project's tests on a single worker so Chromium, Firefox, and
-  // WebKit execute concurrently with only one browser process launch per engine.
+  // Keep each spec file on a single worker so all 3 spec files x 3 engines
+  // execute concurrently with one browser process launch per worker.
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 4 : 6,
+  workers: process.env.CI ? 6 : 9,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
   use: {
     baseURL,
@@ -22,7 +22,7 @@ export default defineConfig({
   },
   webServer: {
     command: serverCommand,
-    url: baseURL,
+    url: `${baseURL}/robots.txt`,
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,
   },
