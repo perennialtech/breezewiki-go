@@ -107,8 +107,12 @@ func commentContent(model string, post commentPost, strictProxy bool) string {
 				case "code":
 					value = "<code>" + value + "</code>"
 				case "link":
-					if u, err := url.Parse(mark.Attrs.Href); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
-						value = `<a rel="nofollow noopener noreferrer" href="` + html.EscapeString(u.String()) + `">` + value + `</a>`
+					if href, local := rewriteCommentHref(mark.Attrs.Href); href != "" {
+						if local {
+							value = `<a href="` + html.EscapeString(href) + `">` + value + `</a>`
+						} else {
+							value = `<a rel="nofollow noopener noreferrer" href="` + html.EscapeString(href) + `">` + value + `</a>`
+						}
 					}
 				}
 			}
@@ -287,4 +291,29 @@ func (s *Server) comments(w http.ResponseWriter, r *http.Request, wiki, lang str
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write([]byte(b.String()))
+}
+
+func rewriteCommentHref(raw string) (string, bool) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		return "", false
+	}
+	host := strings.ToLower(u.Hostname())
+	if strings.HasSuffix(host, ".fandom.com") {
+		wiki := strings.TrimSuffix(host, ".fandom.com")
+		if fandom.ValidWiki(wiki) {
+			p := u.EscapedPath()
+			if strings.HasPrefix(p, "/wiki/") || p == "/f" || strings.HasPrefix(p, "/f/") || languagePath.MatchString(strings.TrimPrefix(p, "/")) {
+				local := "/" + wiki + p
+				if u.RawQuery != "" {
+					local += "?" + u.RawQuery
+				}
+				if u.Fragment != "" {
+					local += "#" + u.EscapedFragment()
+				}
+				return local, true
+			}
+		}
+	}
+	return u.String(), false
 }

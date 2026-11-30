@@ -14,6 +14,7 @@ import (
 
 var (
 	wikiLinkRE           = regexp.MustCompile(`^https://([a-zA-Z0-9-]{1,50})\.fandom\.com(/(?:[a-zA-Z][a-zA-Z0-9-]*/)?wiki/.*)$`)
+	youtubeEmbedRE       = regexp.MustCompile(`^(?:https?:)?//(?:www\.)?youtube(?:-nocookie)?\.com/embed/([\w-]{11})(?:\?(.*))?$`)
 	communityInterwikiRE = regexp.MustCompile(`^https://community\.fandom\.com/wiki/w:c:([a-zA-Z0-9-]{1,50})(?:(?::|%3[Aa])(.*))?$`)
 	languageLinkRE       = regexp.MustCompile(`^/[a-zA-Z][a-zA-Z0-9-]*/wiki/`)
 	fandomResourceRE     = regexp.MustCompile(`^https://(?:static\.wikia\.nocookie\.net/|[a-zA-Z0-9-]{1,50}\.fandom\.com/)`)
@@ -184,6 +185,40 @@ func rewriteElement(n *html.Node, wiki, lang string, strict, withoutCard bool) *
 		return removed()
 	case n.Data == "iframe":
 		src, _ := getAttr(n, "src")
+		if yt := youtubeEmbedRE.FindStringSubmatch(strings.TrimSpace(src)); yt != nil {
+			embed := "https://www.youtube-nocookie.com/embed/" + yt[1]
+			if yt[2] != "" {
+				if q, err := url.ParseQuery(yt[2]); err == nil {
+					if start := q.Get("start"); start != "" {
+						if _, err := strconv.Atoi(start); err == nil {
+							embed += "?start=" + start
+						}
+					}
+				}
+			}
+			title, _ := getAttr(n, "title")
+			if title == "" {
+				title = "YouTube video"
+			}
+			w, _ := getAttr(n, "width")
+			if w == "" {
+				w = "560"
+			}
+			h, _ := getAttr(n, "height")
+			if h == "" {
+				h = "315"
+			}
+			return element("iframe",
+				attr("title", title),
+				attr("src", embed),
+				attr("width", w),
+				attr("height", h),
+				attr("style", "max-width:100%;border:0"),
+				attr("loading", "lazy"),
+				attr("referrerpolicy", "strict-origin-when-cross-origin"),
+				attr("allowfullscreen", ""),
+			)
+		}
 		out := element("a", attr("class", "iframe-alternative"), attr("href", src))
 		out.AppendChild(&html.Node{Type: html.TextNode, Data: "Embedded media: " + src})
 		return out
