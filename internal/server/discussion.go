@@ -17,6 +17,15 @@ type discussionForum struct {
 	Name string `json:"name"`
 }
 
+type discussionPoll struct {
+	Question   string `json:"question"`
+	TotalVotes int    `json:"totalVotes"`
+	Answers    []struct {
+		Text  string `json:"text"`
+		Votes int    `json:"votes"`
+	} `json:"answers"`
+}
+
 type discussionFeedResponse struct {
 	Embedded struct {
 		Forums  []discussionForum `json:"forums"`
@@ -43,6 +52,7 @@ type discussionFeedResponse struct {
 						Position int    `json:"position"`
 						URL      string `json:"url"`
 					} `json:"contentImages"`
+					Polls []discussionPoll `json:"polls"`
 				} `json:"attachments"`
 			} `json:"_embedded"`
 		} `json:"threads"`
@@ -234,6 +244,11 @@ func (s *Server) discussionFeed(w http.ResponseWriter, r *http.Request, wiki str
 			rendered = "<p>" + quote(thread.RawContent) + "</p>"
 		}
 		b.WriteString(rendered)
+		if len(thread.Embedded.Attachments) > 0 {
+			for _, poll := range thread.Embedded.Attachments[0].Polls {
+				writeDiscussionPoll(&b, poll)
+			}
+		}
 		b.WriteString(`</div>`)
 		fmt.Fprintf(&b, `<p class="bw-wall-thread__replies"><a href="%s">View post (%d replies, %d upvotes)</a></p>`,
 			quote(postURL), thread.PostCount, thread.UpvoteCount)
@@ -265,4 +280,24 @@ func (s *Server) discussionFeed(w http.ResponseWriter, r *http.Request, wiki str
 func cleanDiscussion(body *goquery.Selection, prefix string) {
 	cleanReadView(body, prefix)
 	body.Find(".post-attribution__avatar a:empty").Remove()
+}
+
+func writeDiscussionPoll(b *strings.Builder, poll discussionPoll) {
+	if len(poll.Answers) == 0 {
+		return
+	}
+	b.WriteString(`<div class="bw-poll">`)
+	if poll.Question != "" {
+		fmt.Fprintf(b, `<p class="bw-poll__question"><strong>%s</strong></p>`, quote(poll.Question))
+	}
+	b.WriteString(`<ul class="bw-poll__answers">`)
+	for _, ans := range poll.Answers {
+		pct := 0
+		if poll.TotalVotes > 0 {
+			pct = (ans.Votes*100 + poll.TotalVotes/2) / poll.TotalVotes
+		}
+		fmt.Fprintf(b, `<li class="bw-poll__answer"><div class="bw-poll__row"><span>%s</span><span>%d%% (%d)</span></div><div class="bw-poll__bar"><div class="bw-poll__fill" style="width:%d%%"></div></div></li>`,
+			quote(ans.Text), pct, ans.Votes, pct)
+	}
+	fmt.Fprintf(b, `</ul><p class="bw-poll__total">%d votes</p></div>`, poll.TotalVotes)
 }

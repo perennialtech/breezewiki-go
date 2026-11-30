@@ -334,6 +334,154 @@ function initImageViewer(root) {
     })
 }
 
+
+function initReferencePopups(root) {
+    let popup = null
+    let hideTimer = null
+    let activeTrigger = null
+
+    function ensurePopup() {
+        if (popup) return popup
+        popup = document.createElement("div")
+        popup.className = "bw-ref-popup"
+        popup.setAttribute("role", "tooltip")
+        popup.hidden = true
+        popup.addEventListener("pointerenter", () => clearTimeout(hideTimer))
+        popup.addEventListener("pointerleave", scheduleHide)
+        popup.addEventListener("focusin", () => clearTimeout(hideTimer))
+        popup.addEventListener("focusout", event => {
+            if (!popup.contains(event.relatedTarget) && event.relatedTarget !== activeTrigger) scheduleHide()
+        })
+        document.body.append(popup)
+        return popup
+    }
+
+    function hide() {
+        if (popup) popup.hidden = true
+        activeTrigger = null
+    }
+
+    function scheduleHide() {
+        clearTimeout(hideTimer)
+        hideTimer = setTimeout(hide, 180)
+    }
+
+    function show(link) {
+        const raw = link.getAttribute("href") || ""
+        if (!raw.startsWith("#")) return
+        let id = raw.slice(1)
+        try { id = decodeURIComponent(id) } catch {}
+        const target = document.getElementById(id)
+        if (!target) return
+        const clone = (target.querySelector(".reference-text") || target).cloneNode(true)
+        for (const back of clone.querySelectorAll(".mw-cite-backlink")) back.remove()
+        if (!clone.textContent.trim()) return
+
+        clearTimeout(hideTimer)
+        const box = ensurePopup()
+        box.replaceChildren(clone)
+        box.hidden = false
+        activeTrigger = link
+
+        const rect = link.getBoundingClientRect()
+        const boxRect = box.getBoundingClientRect()
+        const left = Math.max(8, Math.min(window.innerWidth - boxRect.width - 8, rect.left))
+        const above = rect.top - boxRect.height - 8
+        const top = above >= 8 ? above : Math.min(window.innerHeight - boxRect.height - 8, rect.bottom + 8)
+        box.style.left = `${left + window.scrollX}px`
+        box.style.top = `${top + window.scrollY}px`
+    }
+
+    for (const link of root.querySelectorAll("sup.reference a[href^='#']")) {
+        link.addEventListener("pointerenter", event => {
+            if (event.pointerType === "mouse") show(link)
+        })
+        link.addEventListener("pointerleave", scheduleHide)
+        link.addEventListener("focus", () => show(link))
+        link.addEventListener("blur", scheduleHide)
+    }
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && popup && !popup.hidden) hide()
+    })
+}
+
+function initCopyText(root) {
+    for (const el of root.querySelectorAll(".copy-text, [data-copy], [data-copy-text]")) {
+        if (el.dataset.bwCopyInit) continue
+        const value = (el.dataset.copy || el.dataset.copyText || el.textContent || "").trim()
+        if (!value) continue
+        el.dataset.bwCopyInit = "1"
+        const btn = document.createElement("button")
+        btn.type = "button"
+        btn.className = "bw-copy-button"
+        btn.textContent = "Copy"
+        btn.setAttribute("aria-label", `Copy ${value.slice(0, 40)}`)
+        let timer = null
+        btn.addEventListener("click", async event => {
+            event.preventDefault()
+            event.stopPropagation()
+            try {
+                await navigator.clipboard.writeText(value)
+                btn.textContent = "Copied"
+                clearTimeout(timer)
+                timer = setTimeout(() => { btn.textContent = "Copy" }, 1600)
+            } catch {
+                btn.textContent = "Copy failed"
+            }
+        })
+        el.append(" ", btn)
+    }
+}
+
+function initLoopPreviews(root) {
+    for (const container of root.querySelectorAll(".loop-preview, .loop-preview-item")) {
+        if (container.dataset.bwLoopInit) continue
+        const videoWrap = container.querySelector(".video")
+        const link = videoWrap?.querySelector("a[href]:not(.new)")
+        if (!link) continue
+        const src = trustedMedia(link.href)
+        if (!src) continue
+        container.dataset.bwLoopInit = "1"
+        const video = document.createElement("video")
+        video.src = src
+        video.muted = true
+        video.loop = true
+        video.playsInline = true
+        video.controls = true
+        video.preload = "metadata"
+        video.className = "bw-loop-video"
+        const sizeMatch = (videoWrap.dataset.size || "").toLowerCase().match(/(\d*x)?(\d+)px/)
+        if (sizeMatch) {
+            if (!sizeMatch[0].includes("x")) video.style.width = `${sizeMatch[2]}px`
+            else video.style.maxHeight = `${sizeMatch[2]}px`
+        }
+        videoWrap.replaceChildren(video)
+    }
+}
+
+let backToTopInitialized = false
+function initBackToTop() {
+    if (backToTopInitialized) return
+    backToTopInitialized = true
+    const btn = document.createElement("button")
+    btn.type = "button"
+    btn.className = "bw-back-to-top"
+    btn.textContent = "Back to top"
+    btn.hidden = true
+    btn.addEventListener("click", () => {
+        const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+        window.scrollTo({top: 0, behavior: reduced ? "auto" : "smooth"})
+    })
+    document.body.append(btn)
+    const update = () => {
+        const longPage = document.documentElement.scrollHeight > window.innerHeight * 2
+        btn.hidden = !longPage || window.scrollY < 600
+    }
+    window.addEventListener("scroll", update, {passive: true})
+    window.addEventListener("resize", update, {passive: true})
+    update()
+}
+
 function initContent() {
     const root = document.getElementById("mw-content-text")
     if (!root || root.dataset.bwInteractive) return
@@ -343,6 +491,10 @@ function initContent() {
     initFilters(root)
     initMedia(root)
     initImageViewer(root)
+    initReferencePopups(root)
+    initCopyText(root)
+    initLoopPreviews(root)
+    initBackToTop()
 }
 
 initContent()
