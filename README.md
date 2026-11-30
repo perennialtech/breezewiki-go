@@ -10,6 +10,16 @@ This project derives from BreezeWiki's source and keeps its **AGPL-3.0** license
 static assets, and attribution to the original BreezeWiki contributors. It is
 not affiliated with Fandom.
 
+## Public instances
+
+Community-hosted public instances of `breezewiki-go`:
+
+| Instance | Aliases | Operator |
+| --- | --- | --- |
+| [breezewiki.perennialte.ch](https://breezewiki.perennialte.ch/) | [bw.perennialte.ch](https://bw.perennialte.ch/) | [@perennialtech](https://github.com/perennialtech) |
+
+To add, update, or remove a public instance, [open an instance list request](https://github.com/perennialtech/breezewiki-go/issues/new?template=public-instance.yml) or submit a pull request updating this table.
+
 ## Open a Fandom link in BreezeWiki
 
 Paste the entire Fandom wiki URL after your BreezeWiki instance's address and a

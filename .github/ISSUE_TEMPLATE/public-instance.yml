@@ -1,0 +1,59 @@
+name: Public instance request
+description: Request adding, updating, or removing a public breezewiki-go instance in the README.
+title: "[Instance]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to request adding a new public `breezewiki-go` instance, updating an existing listing, or removing an offline or decommissioned instance from `README.md`.
+  - type: dropdown
+    id: action
+    attributes:
+      label: Request type
+      description: What change are you requesting for the public instances list?
+      options:
+        - Add an instance
+        - Update an existing instance
+        - Remove an instance
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: Instance URL
+      description: Primary HTTPS URL of the instance.
+      placeholder: https://breezewiki.example.com/
+    validations:
+      required: true
+  - type: input
+    id: aliases
+    attributes:
+      label: Alias URL(s)
+      description: Optional alternate domains or short URLs for the same instance.
+      placeholder: https://bw.example.com/
+    validations:
+      required: false
+  - type: input
+    id: operator
+    attributes:
+      label: Operator
+      description: GitHub handle or contact link for the instance operator (if known).
+      placeholder: "@username"
+    validations:
+      required: false
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: For updates or removals, explain what changed or why the instance should be removed. For additions, share any relevant notes (such as region or configuration).
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks (for new or updated instances)
+      options:
+        - label: The instance runs breezewiki-go and is publicly accessible over HTTPS
+          required: false
+        - label: I am the operator or have confirmed the instance is intended for public use
+          required: false
