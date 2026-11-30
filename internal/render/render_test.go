@@ -344,6 +344,12 @@ func TestIndependentWikiDataset(t *testing.T) {
 		if entry.Banner != "default" && entry.Banner != "parallel" {
 			t.Errorf("entry %q has unclassified banner %q", entry.Name, entry.Banner)
 		}
+		if strings.TrimSpace(entry.Description) == "" {
+			t.Errorf("entry %q has empty description", entry.Name)
+		}
+		if entry.Group == "empty" {
+			t.Errorf("entry %q should not use placeholder group %q", entry.Name, entry.Group)
+		}
 		if entry.Group != "" {
 			if _, ok := independentWikiGroups[entry.Group]; !ok {
 				t.Errorf("entry %q references unknown group %q", entry.Name, entry.Group)

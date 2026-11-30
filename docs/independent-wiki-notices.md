@@ -77,6 +77,7 @@ All 90 bundled entries in `internal/render/notices.json` and 3 dynamic entries i
 
 - **Removed dead entry**: `StrategyWiki` had an empty `wikinames` array (`[]`) and never matched any Fandom wiki.
 - **Upgraded 31 verified `empty` entries to `default`**: All remaining entries previously marked `empty` were verified as live, primary migrated or superseding wikis (eliminating the legacy `"You will be redirected to ..."` banner wording).
+- **Populated specific per-wiki descriptions across all 89 entries**: Added evidence-backed descriptions for all 49 previously undescribed entries, removed placeholder `group: "empty"` tags, added concrete parallel-community explanations for all 33 `parallel` entries, and updated `parallel` notice rendering in `internal/render/notices.go` to display each entry's description inside the expandable details panel.
 - **Fixed URLs, search paths, names, groups, and descriptions**:
   - Updated moved domains: `F-Zero Wiki` (`https://fzero.wiki/wiki/F-Zero_Wiki`), `NintendoWiki` (`https://nintendowiki.net/wiki/Main_Page`), `Afterbeat Wiki` (formerly `Project Arrhythmia Wiki`, `https://afterbeat.wiki.gg/wiki/Afterbeat_Wiki`).
   - Canonicalized `home` URLs for `Golden Sun Universe`, `Pikmin Fanon`, `Wars Wiki`, `WikiBound`, `Hollow Knight Wiki` (`/w/Main_Page`), `Official Stardew Valley Wiki`, and `Undertale Yellow Wiki` (fixing the `Undetale_Yellow_Wiki` typo).

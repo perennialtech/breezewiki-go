@@ -52,7 +52,7 @@ func TestIndependentWikiNoticeStartsCompact(t *testing.T) {
 
 func TestParallelAndRedirectNoticesRemainCompact(t *testing.T) {
 	parallel := externalWikiNotice(Options{Wiki: "xenoblade", Title: "Shulk"})
-	for _, want := range []string{`class="niwa__summary"`, `<details class="niwa__details">`, `<summary>More information</summary>`, "See also", "multiple communities"} {
+	for _, want := range []string{`class="niwa__summary"`, `<details class="niwa__details">`, `<summary>More information</summary>`, "See also", "Xeno Series Wiki was created", "multiple communities"} {
 		if !strings.Contains(parallel, want) {
 			t.Errorf("parallel missing %q", want)
 		}

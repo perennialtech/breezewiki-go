@@ -73,7 +73,6 @@ var independentWikiGroups = map[string]wikiGroup{
 	},
 	"Minecraft": {
 		links:       [][2]string{{"Post-Move FAQ", "https://minecraft.wiki/w/Minecraft_Wiki:Moving_from_Fandom"}, {"Pre-Move Discussion", "https://minecraft.fandom.com/wiki/Minecraft_Wiki:Moving_from_Fandom"}, {"In the media: PCGamer", "https://www.pcgamer.com/official-minecraft-wiki-editors-so-furious-at-fandoms-degraded-functionality-and-popups-theyre-overwhelmingly-voting-to-leave-the-site/"}, {"In the media: PCGamesN", "https://www.pcgamesn.com/minecraft/wiki-fandom"}},
-		description: `<p>The wiki was founded by Citricsquid on July 16th, 2009 as a way to document information from Minecraft. Since November 15th, 2010, it has been hosted by Curse Media. On December 12th, 2018, it moved to Fandom as it purchased Curse Media. Since September 24, 2023, it forked from Fandom and has been hosted by Weird Gloop.</p>`,
 	},
 	"Tardis": {
 		links: [][2]string{{"Forking announcement", "https://tardis.wiki/wiki/Tardis:Forking_announcement"}, {"Discussion on Reddit", "https://old.reddit.com/r/doctorwho/comments/1azxmrl/tardis_wiki_has_regenerated/"}},
@@ -207,7 +206,10 @@ func externalWikiNotice(opts Options) string {
 	case "parallel":
 		b.WriteString(`<aside class="niwa__parallel"><div class="niwa__summary"><strong class="niwa__header-mini">See also `)
 		noticeLink(&b, goURL, info.Name, "")
-		b.WriteString(`</strong></div><details class="niwa__details"><summary>More information</summary><p>This topic has multiple communities of editors, some active on the Fandom wiki, others active on `)
+		b.WriteString(`</strong></div><details class="niwa__details"><summary>More information</summary>`)
+		b.WriteString(info.Description)
+		b.WriteString(group.description)
+		b.WriteString("<p>This topic has multiple communities of editors, some active on the Fandom wiki, others active on ")
 		b.WriteString(html.EscapeString(info.Name))
 		b.WriteString(".</p><p>For thorough research, be sure to check both communities since they may have different information!</p>")
 		b.WriteString(`<p class="niwa__feedback">`)
