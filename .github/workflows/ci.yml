@@ -30,10 +30,21 @@ jobs:
           cache-dependency-path: e2e/package-lock.json
       - name: Install Playwright dependencies
         working-directory: e2e
-        run: npm ci
+        run: npm ci --no-audit --no-fund
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('e2e/package-lock.json') }}
       - name: Install Chromium, Firefox, and WebKit
         working-directory: e2e
-        run: npx playwright install --with-deps chromium firefox webkit
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
+            ./node_modules/.bin/playwright install-deps chromium firefox webkit
+          else
+            ./node_modules/.bin/playwright install --with-deps chromium firefox webkit
+          fi
       - name: Run cross-browser E2E tests
         run: make test-e2e
       - uses: actions/upload-artifact@v4

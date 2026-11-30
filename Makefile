@@ -1,12 +1,14 @@
-.PHONY: ci test test-e2e build generate-config-examples check-config-examples
+.PHONY: ci gate test test-e2e build generate-config-examples check-config-examples
 ci: test build check-config-examples
+
+gate: ci test-e2e
 
 test:
 	go test ./...
 	go vet ./...
 
 test-e2e:
-	cd e2e && npm test
+	./e2e/run.sh $(ARGS)
 
 build:
 	go build ./...

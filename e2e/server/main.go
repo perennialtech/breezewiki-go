@@ -52,10 +52,19 @@ func makePNG(w, h int, c color.RGBA) []byte {
 		}
 	}
 	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil {
+	enc := png.Encoder{CompressionLevel: png.BestSpeed}
+	if err := enc.Encode(&buf, img); err != nil {
 		panic(err)
 	}
 	return buf.Bytes()
+}
+
+func mustJSON(v any) []byte {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return b
 }
 
 func upstreamHandler() http.Handler {
@@ -121,7 +130,7 @@ func upstreamHandler() http.Handler {
 </ol>
 </div>`, futureDate)
 
-	mapSpec := map[string]any{
+	mapSpecBytes := mustJSON(map[string]any{
 		"mapImage":        "File:Region_Map.png",
 		"description":     "Interactive region overview map.",
 		"coordinateOrder": "xy",
@@ -149,8 +158,236 @@ func upstreamHandler() http.Handler {
 				},
 			},
 		},
+	})
+
+	// Pre-serialized JSON responses to avoid per-request allocation overhead.
+	commentsPage0 := mustJSON(map[string]any{
+		"totalCount": 2,
+		"links":      map[string]any{"next": "?page=1"},
+		"threads": []map[string]any{
+			{
+				"id": "c-1",
+				"firstPost": map[string]any{
+					"id":           "p-1",
+					"createdBy":    map[string]any{"name": "Alice"},
+					"creationDate": map[string]any{"epochSecond": 1730000000},
+					"jsonModel":    `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"First page comment from Alice."}]}]}`,
+				},
+			},
+		},
+	})
+	commentsPage1 := mustJSON(map[string]any{
+		"totalCount": 2,
+		"links":      map[string]any{"previous": "?page=0"},
+		"threads": []map[string]any{
+			{
+				"id": "c-2",
+				"firstPost": map[string]any{
+					"id":           "p-2",
+					"createdBy":    map[string]any{"name": "Bob"},
+					"creationDate": map[string]any{"epochSecond": 1730003600},
+					"jsonModel":    `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Second page comment from Bob."}]}]}`,
+				},
+			},
+		},
+	})
+	discussionsJSON := mustJSON(map[string]any{
+		"_embedded": map[string]any{
+			"forums": []map[string]any{
+				{"id": "1", "name": "General"},
+				{"id": "2", "name": "Guides"},
+			},
+			"threads": []map[string]any{
+				{
+					"id": "123", "title": "Community Patch Notes",
+					"forumId": "1", "forumName": "General",
+					"postCount": 5, "upvoteCount": 12,
+					"rawContent":   "Vote for your favorite mode.",
+					"createdBy":    map[string]any{"id": "u1", "name": "ModTeam"},
+					"creationDate": map[string]any{"epochSecond": 1730000000},
+					"_embedded": map[string]any{
+						"attachments": []map[string]any{
+							{
+								"polls": []map[string]any{
+									{
+										"question":   "Best exploration region?",
+										"totalVotes": 10,
+										"answers": []map[string]any{
+											{"text": "Forest", "votes": 7},
+											{"text": "Coast", "votes": 3},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	})
+	allMessagesJSON := mustJSON(map[string]any{
+		"query": map[string]any{
+			"allmessages": []map[string]any{
+				{"content": "*Explore\n**Interactive_Showcase|Interactive Showcase\n**Category:Items|Items Category\n**Map:Teyvat_Region|Region Map\n**Special:RecentChanges|Recent Changes"},
+			},
+		},
+	})
+	siteInfoEN := mustJSON(map[string]any{
+		"query": map[string]any{
+			"general": map[string]any{
+				"sitename": "Test Wiki",
+				"base":     "https://testwiki.fandom.com/wiki/Test_Wiki",
+				"lang":     "en",
+			},
+			"rightsinfo": map[string]any{
+				"text": "CC BY-SA 3.0",
+				"url":  "https://creativecommons.org/licenses/by-sa/3.0/",
+			},
+		},
+	})
+	siteInfoJA := mustJSON(map[string]any{
+		"query": map[string]any{
+			"general": map[string]any{
+				"sitename": "テストWiki",
+				"base":     "https://testwiki.fandom.com/ja/wiki/Test_Wiki",
+				"lang":     "ja",
+			},
+			"rightsinfo": map[string]any{
+				"text": "CC BY-SA 3.0",
+				"url":  "https://creativecommons.org/licenses/by-sa/3.0/",
+			},
+		},
+	})
+	parsePages := map[string][]byte{
+		"Missing_Page": mustJSON(map[string]any{"error": map[string]any{"code": "missingtitle"}}),
+		"Interactive_Showcase": mustJSON(map[string]any{
+			"parse": map[string]any{
+				"title":    "Interactive Showcase",
+				"headhtml": `<body class="skin-fandomdesktop theme-fandomdesktop-light">`,
+				"text":     showcaseHTML,
+				"langlinks": []map[string]string{
+					{"autonym": "日本語", "url": "https://testwiki.fandom.com/ja/wiki/Interactive_Showcase"},
+				},
+				"categories": []map[string]any{{"category": "Items"}},
+			},
+		}),
+		"ja:Interactive_Showcase": mustJSON(map[string]any{
+			"parse": map[string]any{
+				"title":      "インタラクティブ紹介",
+				"headhtml":   `<body class="skin-fandomdesktop theme-fandomdesktop-light">`,
+				"text":       `<div class="mw-parser-output"><p>日本語のテストページです。<a href="/ja/wiki/Category:Items">カテゴリ</a></p></div>`,
+				"categories": []map[string]any{{"category": "Items"}},
+			},
+		}),
+		"Test_Wiki": mustJSON(map[string]any{
+			"parse": map[string]any{
+				"title":    "Test Wiki",
+				"headhtml": `<body class="skin-fandomdesktop theme-fandomdesktop-light">`,
+				"text":     `<div class="mw-parser-output"><p>Main hub for <a href="/wiki/Interactive_Showcase">Interactive Showcase</a>.</p></div>`,
+			},
+		}),
+		"Category:Items": mustJSON(map[string]any{
+			"parse": map[string]any{
+				"title":    "Category:Items",
+				"headhtml": `<body class="skin-fandomdesktop theme-fandomdesktop-light">`,
+				"text":     `<div class="mw-parser-output"><p>Browse all wiki items below.</p></div>`,
+			},
+		}),
+		"File:Sample.png": mustJSON(map[string]any{
+			"parse": map[string]any{
+				"title":    "File:Sample.png",
+				"headhtml": `<body class="skin-fandomdesktop theme-fandomdesktop-light">`,
+				"text":     `<div class="mw-parser-output"><p>Sample uploaded artifact image.</p></div>`,
+			},
+		}),
 	}
-	mapSpecBytes, _ := json.Marshal(mapSpec)
+	compareJSON := mustJSON(map[string]any{
+		"compare": map[string]any{
+			"fromtitle": "Interactive Showcase",
+			"totitle":   "Interactive Showcase",
+			"fromrevid": 100,
+			"torevid":   200,
+			"body":      `<tr><td class="diff-deletedline">Old sword power: 100</td><td class="diff-addedline">New sword power: 120</td></tr>`,
+		},
+	})
+	mapImageInfoJSON := mustJSON(map[string]any{
+		"query": map[string]any{
+			"pages": []map[string]any{
+				{
+					"title": "File:Region_Map.png",
+					"imageinfo": []map[string]any{
+						{
+							"url":       "https://static.wikia.nocookie.net/testwiki/images/m/region_map.png",
+							"width":     800,
+							"height":    600,
+							"mediatype": "BITMAP",
+							"mime":      "image/png",
+						},
+					},
+				},
+			},
+		},
+	})
+	sampleImageInfoJSON := mustJSON(map[string]any{
+		"query": map[string]any{
+			"pages": []map[string]any{
+				{
+					"title": "File:Sample.png",
+					"imageinfo": []map[string]any{
+						{
+							"url":       "https://static.wikia.nocookie.net/testwiki/images/a/sample.png",
+							"width":     240,
+							"height":    160,
+							"mediatype": "BITMAP",
+							"mime":      "image/png",
+							"user":      "Editor",
+						},
+					},
+					"fileusage": []map[string]any{{"title": "Interactive Showcase"}},
+				},
+			},
+		},
+	})
+	categoryMembersJSON := mustJSON(map[string]any{
+		"query": map[string]any{
+			"categorymembers": []map[string]any{
+				{"title": "Interactive Showcase", "type": "page"},
+				{"title": "Zephyr Blade", "type": "page"},
+			},
+		},
+	})
+	allPagesJSON := mustJSON(map[string]any{
+		"query": map[string]any{
+			"allpages": []map[string]any{
+				{"title": "Interactive Showcase"},
+				{"title": "Test Wiki"},
+				{"title": "Zephyr Blade"},
+			},
+		},
+	})
+	searchJSON := mustJSON(map[string]any{
+		"query": map[string]any{
+			"searchinfo": map[string]any{"totalhits": 2},
+			"search": []map[string]any{
+				{"title": "Interactive Showcase", "snippet": "Contains tabs, sortable tables, and collapsibles.", "timestamp": "2026-11-18T08:00:00Z", "wordcount": 120, "size": 2400},
+				{"title": "Zephyr Blade", "snippet": "A swift elemental sword.", "timestamp": "2026-11-17T08:00:00Z", "wordcount": 45, "size": 900},
+			},
+		},
+	})
+	recentChangesJSON := mustJSON(map[string]any{
+		"query": map[string]any{
+			"recentchanges": []map[string]any{
+				{
+					"title":     "Interactive Showcase",
+					"revid":     200,
+					"old_revid": 100,
+					"timestamp": "2026-11-18T08:00:00Z",
+					"user":      "Editor",
+					"comment":   "Updated item stats",
+				},
+			},
+		},
+	})
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origHost := r.Header.Get("X-Original-Host")
@@ -169,86 +406,22 @@ func upstreamHandler() http.Handler {
 
 		switch {
 		case strings.HasSuffix(p, "/wikia.php"):
-			controller := q.Get("controller")
-			if controller == "ArticleCommentsController" {
+			switch q.Get("controller") {
+			case "ArticleCommentsController":
 				w.Header().Set("Content-Type", "application/json")
-				page := q.Get("page")
-				if page == "1" {
-					_ = json.NewEncoder(w).Encode(map[string]any{
-						"totalCount": 2,
-						"links":      map[string]any{"previous": "?page=0"},
-						"threads": []map[string]any{
-							{
-								"id": "c-2",
-								"firstPost": map[string]any{
-									"id":           "p-2",
-									"createdBy":    map[string]any{"name": "Bob"},
-									"creationDate": map[string]any{"epochSecond": 1730003600},
-									"jsonModel":    `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Second page comment from Bob."}]}]}`,
-								},
-							},
-						},
-					})
-					return
+				if q.Get("page") == "1" {
+					_, _ = w.Write(commentsPage1)
+				} else {
+					_, _ = w.Write(commentsPage0)
 				}
-				_ = json.NewEncoder(w).Encode(map[string]any{
-					"totalCount": 2,
-					"links":      map[string]any{"next": "?page=1"},
-					"threads": []map[string]any{
-						{
-							"id": "c-1",
-							"firstPost": map[string]any{
-								"id":           "p-1",
-								"createdBy":    map[string]any{"name": "Alice"},
-								"creationDate": map[string]any{"epochSecond": 1730000000},
-								"jsonModel":    `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"First page comment from Alice."}]}]}`,
-							},
-						},
-					},
-				})
 				return
-			}
-			if controller == "ThemeApi" {
+			case "ThemeApi":
 				w.Header().Set("Content-Type", "text/css; charset=utf-8")
 				_, _ = io.WriteString(w, ":root { --theme-page-background-color: #ffffff; }")
 				return
-			}
-			if controller == "DiscussionThread" {
+			case "DiscussionThread":
 				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(map[string]any{
-					"_embedded": map[string]any{
-						"forums": []map[string]any{
-							{"id": "1", "name": "General"},
-							{"id": "2", "name": "Guides"},
-						},
-						"threads": []map[string]any{
-							{
-								"id": "123", "title": "Community Patch Notes",
-								"forumId": "1", "forumName": "General",
-								"postCount": 5, "upvoteCount": 12,
-								"rawContent":   "Vote for your favorite mode.",
-								"createdBy":    map[string]any{"id": "u1", "name": "ModTeam"},
-								"creationDate": map[string]any{"epochSecond": 1730000000},
-								"_embedded": map[string]any{
-									"attachments": []map[string]any{
-										{
-											"polls": []map[string]any{
-												{
-													"question":   "Best exploration region?",
-													"totalVotes": 10,
-													"answers": []map[string]any{
-														{"text": "Forest", "votes": 7},
-														{"text": "Coast", "votes": 3},
-													},
-												},
-											},
-										},
-									},
-								},
-							},
-						},
-					},
-				})
+				_, _ = w.Write(discussionsJSON)
 				return
 			}
 			w.WriteHeader(http.StatusNotFound)
@@ -285,116 +458,37 @@ func upstreamHandler() http.Handler {
 					},
 				})
 				return
-
 			case q.Get("meta") == "allmessages":
-				_ = json.NewEncoder(w).Encode(map[string]any{
-					"query": map[string]any{
-						"allmessages": []map[string]any{
-							{"content": "*Explore\n**Interactive_Showcase|Interactive Showcase\n**Category:Items|Items Category\n**Map:Teyvat_Region|Region Map\n**Special:RecentChanges|Recent Changes"},
-						},
-					},
-				})
+				_, _ = w.Write(allMessagesJSON)
 				return
-
 			case q.Get("meta") == "siteinfo":
-				siteName := "Test Wiki"
-				base := "https://testwiki.fandom.com/wiki/Test_Wiki"
 				if isJa {
-					siteName = "テストWiki"
-					base = "https://testwiki.fandom.com/ja/wiki/Test_Wiki"
+					_, _ = w.Write(siteInfoJA)
+				} else {
+					_, _ = w.Write(siteInfoEN)
 				}
-				_ = json.NewEncoder(w).Encode(map[string]any{
-					"query": map[string]any{
-						"general": map[string]any{
-							"sitename": siteName,
-							"base":     base,
-							"lang":     map[bool]string{true: "ja", false: "en"}[isJa],
-						},
-						"rightsinfo": map[string]any{
-							"text": "CC BY-SA 3.0",
-							"url":  "https://creativecommons.org/licenses/by-sa/3.0/",
-						},
-					},
-				})
 				return
-
 			case q.Get("action") == "parse":
 				page := q.Get("page")
-				switch page {
-				case "Missing_Page":
-					_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{"code": "missingtitle"}})
-					return
-				case "Interactive_Showcase":
-					title := "Interactive Showcase"
-					text := showcaseHTML
-					if isJa {
-						title = "インタラクティブ紹介"
-						text = `<div class="mw-parser-output"><p>日本語のテストページです。<a href="/ja/wiki/Category:Items">カテゴリ</a></p></div>`
-					}
-					_ = json.NewEncoder(w).Encode(map[string]any{
-						"parse": map[string]any{
-							"title":    title,
-							"headhtml": `<body class="skin-fandomdesktop theme-fandomdesktop-light">`,
-							"text":     text,
-							"langlinks": []map[string]string{
-								{"autonym": "日本語", "url": "https://testwiki.fandom.com/ja/wiki/Interactive_Showcase"},
-							},
-							"categories": []map[string]any{
-								{"category": "Items"},
-							},
-						},
-					})
-					return
-				case "Test_Wiki":
-					_ = json.NewEncoder(w).Encode(map[string]any{
-						"parse": map[string]any{
-							"title":    "Test Wiki",
-							"headhtml": `<body class="skin-fandomdesktop theme-fandomdesktop-light">`,
-							"text":     `<div class="mw-parser-output"><p>Main hub for <a href="/wiki/Interactive_Showcase">Interactive Showcase</a>.</p></div>`,
-						},
-					})
-					return
-				case "Category:Items":
-					_ = json.NewEncoder(w).Encode(map[string]any{
-						"parse": map[string]any{
-							"title":    "Category:Items",
-							"headhtml": `<body class="skin-fandomdesktop theme-fandomdesktop-light">`,
-							"text":     `<div class="mw-parser-output"><p>Browse all wiki items below.</p></div>`,
-						},
-					})
-					return
-				case "File:Sample.png":
-					_ = json.NewEncoder(w).Encode(map[string]any{
-						"parse": map[string]any{
-							"title":    "File:Sample.png",
-							"headhtml": `<body class="skin-fandomdesktop theme-fandomdesktop-light">`,
-							"text":     `<div class="mw-parser-output"><p>Sample uploaded artifact image.</p></div>`,
-						},
-					})
-					return
-				default:
-					_ = json.NewEncoder(w).Encode(map[string]any{
-						"parse": map[string]any{
-							"title":    strings.ReplaceAll(page, "_", " "),
-							"headhtml": `<body class="skin-fandomdesktop theme-fandomdesktop-light">`,
-							"text":     `<div class="mw-parser-output"><p>Generic page content for ` + page + `.</p></div>`,
-						},
-					})
+				key := page
+				if isJa {
+					key = "ja:" + page
+				}
+				if body, ok := parsePages[key]; ok {
+					_, _ = w.Write(body)
 					return
 				}
-
-			case q.Get("action") == "compare":
 				_ = json.NewEncoder(w).Encode(map[string]any{
-					"compare": map[string]any{
-						"fromtitle": "Interactive Showcase",
-						"totitle":   "Interactive Showcase",
-						"fromrevid": 100,
-						"torevid":   200,
-						"body":      `<tr><td class="diff-deletedline">Old sword power: 100</td><td class="diff-addedline">New sword power: 120</td></tr>`,
+					"parse": map[string]any{
+						"title":    strings.ReplaceAll(page, "_", " "),
+						"headhtml": `<body class="skin-fandomdesktop theme-fandomdesktop-light">`,
+						"text":     `<div class="mw-parser-output"><p>Generic page content for ` + page + `.</p></div>`,
 					},
 				})
 				return
-
+			case q.Get("action") == "compare":
+				_, _ = w.Write(compareJSON)
+				return
 			case q.Get("prop") == "revisions" && strings.HasPrefix(q.Get("titles"), "Map:"):
 				_ = json.NewEncoder(w).Encode(map[string]any{
 					"query": map[string]any{
@@ -402,122 +496,35 @@ func upstreamHandler() http.Handler {
 							{
 								"title": q.Get("titles"),
 								"revisions": []map[string]any{
-									{
-										"slots": map[string]any{
-											"main": map[string]any{
-												"content": string(mapSpecBytes),
-											},
-										},
-									},
+									{"slots": map[string]any{"main": map[string]any{"content": string(mapSpecBytes)}}},
 								},
 							},
 						},
 					},
 				})
 				return
-
 			case q.Get("prop") == "imageinfo" || q.Get("prop") == "imageinfo|fileusage":
-				titles := q.Get("titles")
-				if strings.Contains(titles, "Region_Map.png") {
-					_ = json.NewEncoder(w).Encode(map[string]any{
-						"query": map[string]any{
-							"pages": []map[string]any{
-								{
-									"title": "File:Region_Map.png",
-									"imageinfo": []map[string]any{
-										{
-											"url":       "https://static.wikia.nocookie.net/testwiki/images/m/region_map.png",
-											"width":     800,
-											"height":    600,
-											"mediatype": "BITMAP",
-											"mime":      "image/png",
-										},
-									},
-								},
-							},
-						},
-					})
-					return
+				if strings.Contains(q.Get("titles"), "Region_Map.png") {
+					_, _ = w.Write(mapImageInfoJSON)
+				} else {
+					_, _ = w.Write(sampleImageInfoJSON)
 				}
-				_ = json.NewEncoder(w).Encode(map[string]any{
-					"query": map[string]any{
-						"pages": []map[string]any{
-							{
-								"title": "File:Sample.png",
-								"imageinfo": []map[string]any{
-									{
-										"url":       "https://static.wikia.nocookie.net/testwiki/images/a/sample.png",
-										"width":     240,
-										"height":    160,
-										"mediatype": "BITMAP",
-										"mime":      "image/png",
-										"user":      "Editor",
-									},
-								},
-								"fileusage": []map[string]any{
-									{"title": "Interactive Showcase"},
-								},
-							},
-						},
-					},
-				})
 				return
-
 			case q.Get("list") == "categorymembers":
-				_ = json.NewEncoder(w).Encode(map[string]any{
-					"query": map[string]any{
-						"categorymembers": []map[string]any{
-							{"title": "Interactive Showcase", "type": "page"},
-							{"title": "Zephyr Blade", "type": "page"},
-						},
-					},
-				})
+				_, _ = w.Write(categoryMembersJSON)
 				return
-
 			case q.Get("list") == "allpages":
-				_ = json.NewEncoder(w).Encode(map[string]any{
-					"query": map[string]any{
-						"allpages": []map[string]any{
-							{"title": "Interactive Showcase"},
-							{"title": "Test Wiki"},
-							{"title": "Zephyr Blade"},
-						},
-					},
-				})
+				_, _ = w.Write(allPagesJSON)
 				return
-
 			case q.Get("list") == "search":
-				_ = json.NewEncoder(w).Encode(map[string]any{
-					"query": map[string]any{
-						"searchinfo": map[string]any{"totalhits": 2},
-						"search": []map[string]any{
-							{"title": "Interactive Showcase", "snippet": "Contains tabs, sortable tables, and collapsibles.", "timestamp": "2026-11-18T08:00:00Z", "wordcount": 120, "size": 2400},
-							{"title": "Zephyr Blade", "snippet": "A swift elemental sword.", "timestamp": "2026-11-17T08:00:00Z", "wordcount": 45, "size": 900},
-						},
-					},
-				})
+				_, _ = w.Write(searchJSON)
 				return
-
 			case q.Get("list") == "recentchanges":
-				_ = json.NewEncoder(w).Encode(map[string]any{
-					"query": map[string]any{
-						"recentchanges": []map[string]any{
-							{
-								"title":     "Interactive Showcase",
-								"revid":     200,
-								"old_revid": 100,
-								"timestamp": "2026-11-18T08:00:00Z",
-								"user":      "Editor",
-								"comment":   "Updated item stats",
-							},
-						},
-					},
-				})
+				_, _ = w.Write(recentChangesJSON)
 				return
 			}
 		}
 
-		// Fallback for alias probe requests (HEAD /wiki/...)
 		if r.Method == http.MethodHead || strings.HasPrefix(p, "/wiki/") {
 			w.WriteHeader(http.StatusOK)
 			return
@@ -550,6 +557,7 @@ func main() {
 		"feature_jsonp::enabled":     "false",
 		"strict_proxy":               "true",
 		"feature_search_suggestions": "true",
+		"log_outgoing":               "false",
 	})
 	fc := fandom.New(cfg)
 	fc.Origin = func(string) string { return upstream.URL }
