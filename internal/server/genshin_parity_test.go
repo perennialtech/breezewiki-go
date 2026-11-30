@@ -296,3 +296,28 @@ func TestAllPagesCategoryAndSearchParity(t *testing.T) {
 		t.Fatalf("Search offset=%q or unsafe snippet", seenOffset)
 	}
 }
+
+func TestDiscussionCategoriesSortingAndPagination(t *testing.T) {
+	var seenForum, seenSort, seenPage string
+	s, _ := mockServer(t, nil, func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if q.Get("controller") == "DiscussionThread" && q.Get("method") == "getThreads" {
+			seenForum = q.Get("forumId")
+			seenSort = q.Get("sortKey")
+			seenPage = q.Get("page")
+			_, _ = io.WriteString(w, `{"_links":{"next":[{"href":"/next"}]},"_embedded":{"forums":[{"id":"1","name":"Root Forum"},{"id":"2025468","name":"General"},{"id":"4400000000000011204","name":"Lore & Theories"}],"threads":[{"id":"999","title":"Snezhnaya Lore","forumId":"4400000000000011204","forumName":"Lore & Theories","postCount":4,"upvoteCount":12,"createdBy":{"name":"Alice"},"creationDate":{"epochSecond":1783527836},"jsonModel":"{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Deep lore\"}]}]}"}]}}`)
+			return
+		}
+		upstreamAPI(w, r)
+	})
+
+	res := response(s, "GET", "/genshin-impact/f?catId=4400000000000011204&sort=trending&page=1", nil, nil)
+	for _, want := range []string{"Snezhnaya Lore", "Deep lore", "Lore &amp; Theories", "General", "Newer posts", "Older posts", `/genshin-impact/f/p/999`} {
+		if res.Code != 200 || !strings.Contains(res.Body.String(), want) {
+			t.Errorf("discussion feed %d missing %q", res.Code, want)
+		}
+	}
+	if seenForum != "4400000000000011204" || seenSort != "trending" || seenPage != "1" {
+		t.Fatalf("unexpected query params forum=%q sort=%q page=%q", seenForum, seenSort, seenPage)
+	}
+}
