@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
@@ -28,12 +30,25 @@ func parseEndpoint(title string, extra string) endpoint {
 		param("action", "parse"), param("page", title), param("prop", props),
 		param("formatversion", "2"), param("format", "json")}}
 }
-func endpoints(kind, path, query string) []endpoint {
+func endpointsForRequest(r *http.Request, kind, path, query string) []endpoint {
 	switch kind {
 	case "allpages":
+		ns := "0"
+		if r != nil {
+			if rawNS := requestParam(r, "namespace"); rawNS != "" {
+				if n, err := strconv.Atoi(rawNS); err == nil && n >= 0 {
+					ns = strconv.Itoa(n)
+				}
+			}
+		}
 		params := []fandom.Param{param("action", "query"), param("list", "allpages"),
-			param("aplimit", "max"), param("apnamespace", "0"),
+			param("aplimit", "max"), param("apnamespace", ns),
 			param("formatversion", "2"), param("format", "json")}
+		if r != nil {
+			if prefix := requestParam(r, "prefix"); prefix != "" {
+				params = append(params, param("apprefix", prefix))
+			}
+		}
 		if query != "" {
 			params = append(params, param("apcontinue", query))
 		}
@@ -42,7 +57,7 @@ func endpoints(kind, path, query string) []endpoint {
 		return []endpoint{parseEndpoint(path, "categories")}
 	case "category":
 		params := []fandom.Param{param("action", "query"), param("list", "categorymembers"), param("cmtitle", path),
-			param("cmlimit", "max"), param("formatversion", "2"), param("format", "json")}
+			param("cmprop", "ids|title|type"), param("cmlimit", "max"), param("formatversion", "2"), param("format", "json")}
 		if query != "" {
 			params = append(params, param("cmcontinue", query))
 		}
@@ -56,11 +71,24 @@ func endpoints(kind, path, query string) []endpoint {
 		}
 		return []endpoint{parseEndpoint(path, "sections"), {"imageinfo", params}}
 	case "search":
-		return []endpoint{
-			{"search", []fandom.Param{param("action", "query"), param("list", "search"), param("srsearch", query), param("srlimit", "50"), param("formatversion", "2"), param("format", "json")}},
+		params := []fandom.Param{param("action", "query"), param("list", "search"),
+			param("srsearch", query), param("srlimit", "50"),
+			param("srinfo", "totalhits"), param("srprop", "snippet|timestamp|wordcount|size"),
+			param("formatversion", "2"), param("format", "json")}
+		if r != nil {
+			if rawOffset := requestParam(r, "offset"); rawOffset != "" {
+				if n, err := strconv.Atoi(rawOffset); err == nil && n > 0 {
+					params = append(params, param("sroffset", strconv.Itoa(n)))
+				}
+			}
 		}
+		return []endpoint{{"search", params}}
 	}
 	return nil
+}
+
+func endpoints(kind, path, query string) []endpoint {
+	return endpointsForRequest(nil, kind, path, query)
 }
 func (s *Server) article(w http.ResponseWriter, r *http.Request, wiki, lang, page, kind string) {
 	q := requestParam(r, "q")
@@ -79,7 +107,7 @@ func (s *Server) article(w http.ResponseWriter, r *http.Request, wiki, lang, pag
 		s.jsonp(w, r, wiki, lang, page, kind, source, q)
 		return
 	}
-	ep := endpoints(kind, page, q)
+	ep := endpointsForRequest(r, kind, page, q)
 	data := make(map[string]map[string]any, len(ep))
 	for _, e := range ep {
 		res, err := s.Fandom.API(r.Context(), wiki, lang, e.params, theme(r))
@@ -139,17 +167,68 @@ func (s *Server) renderArticle(w http.ResponseWriter, r *http.Request, wiki, lan
 	switch kind {
 	case "allpages":
 		title = "All pages"
+		selectedNS := "0"
+		if rawNS := requestParam(r, "namespace"); rawNS != "" {
+			if n, err := strconv.Atoi(rawNS); err == nil && n >= 0 {
+				selectedNS = strconv.Itoa(n)
+			}
+		}
+		prefix := requestParam(r, "prefix")
 		pages := asList(fandom.Value(data["allpages"], "query", "allpages"))
 		var b strings.Builder
-		b.WriteString(`<div class="mw-parser-output"><ul>`)
+		b.WriteString(`<div class="mw-parser-output">`)
+		fmt.Fprintf(&b, `<form class="bw-allpages-form" method="get" action="%s">`, quote(linkTo(wiki, lang, "Special:AllPages")))
+		b.WriteString(`<label>Namespace <select name="namespace">`)
+		type nsOpt struct {
+			id   int
+			name string
+		}
+		var nsOpts []nsOpt
+		if nsMap, ok := fandom.Value(info, "query", "namespaces").(map[string]any); ok {
+			for idStr, raw := range nsMap {
+				id, err := strconv.Atoi(idStr)
+				if err != nil || id < 0 {
+					continue
+				}
+				name := fandom.String(raw, "name")
+				if id == 0 && name == "" {
+					name = "(Main)"
+				}
+				if name != "" {
+					nsOpts = append(nsOpts, nsOpt{id: id, name: name})
+				}
+			}
+		}
+		if len(nsOpts) == 0 {
+			nsOpts = []nsOpt{{0, "(Main)"}}
+		}
+		sort.Slice(nsOpts, func(i, j int) bool { return nsOpts[i].id < nsOpts[j].id })
+		for _, opt := range nsOpts {
+			sel := ""
+			if strconv.Itoa(opt.id) == selectedNS {
+				sel = ` selected`
+			}
+			fmt.Fprintf(&b, `<option value="%d"%s>%s</option>`, opt.id, sel, quote(opt.name))
+		}
+		b.WriteString(`</select></label> `)
+		fmt.Fprintf(&b, `<label>Prefix <input type="search" name="prefix" value="%s" placeholder="Optional prefix"></label> `, quote(prefix))
+		b.WriteString(`<button type="submit">Show pages</button></form>`)
+		b.WriteString(`<ul>`)
 		for _, item := range pages {
 			name := fandom.String(item, "title")
 			fmt.Fprintf(&b, `<li><a href="%s">%s</a></li>`, quote(linkTo(wiki, lang, name)), quote(name))
 		}
 		b.WriteString(`</ul>`)
 		if next := fandom.String(data["allpages"], "continue", "apcontinue"); next != "" {
-			fmt.Fprintf(&b, `<p><a href="%s?from=%s">Next page</a></p>`,
-				quote(linkTo(wiki, lang, "Special:AllPages")), quote(url.QueryEscape(next)))
+			nextQ := "from=" + url.QueryEscape(next)
+			if selectedNS != "0" {
+				nextQ += "&namespace=" + url.QueryEscape(selectedNS)
+			}
+			if prefix != "" {
+				nextQ += "&prefix=" + url.QueryEscape(prefix)
+			}
+			fmt.Fprintf(&b, `<p><a href="%s?%s">Next page</a></p>`,
+				quote(linkTo(wiki, lang, "Special:AllPages")), quote(nextQ))
 		}
 		b.WriteString(`</div>`)
 		content = b.String()
@@ -160,6 +239,9 @@ func (s *Server) renderArticle(w http.ResponseWriter, r *http.Request, wiki, lan
 			title = strings.ReplaceAll(page, "_", " ")
 		}
 		content = fandom.ParseText(p)
+		if u, ok := strings.CutPrefix(title, "User:"); ok && !strings.Contains(u, "/") {
+			content = userNavHTML(wiki, lang, u, "user") + content
+		}
 		head = fandom.String(p, "parse", "headhtml")
 		if categories := asList(fandom.Value(p, "parse", "categories")); len(categories) > 0 {
 			var b strings.Builder
@@ -183,13 +265,40 @@ func (s *Server) renderArticle(w http.ResponseWriter, r *http.Request, wiki, lan
 		head = fandom.String(p, "parse", "headhtml")
 		content = fandom.ParseText(p)
 		members := asList(fandom.Value(data["membersdata"], "query", "categorymembers"))
-		var b strings.Builder
-		b.WriteString("<hr><h2>All Pages in " + quote(title) + "</h2><div class=\"mw-parser-output\"><ul class=\"my-category-list\">")
+		var subcats, pagesList, files []string
 		for _, m := range members {
 			t := fandom.String(m, "title")
-			b.WriteString("<li><a href=\"" + quote(linkTo(wiki, lang, t)) + "\">" + quote(t) + "</a></li>")
+			switch fandom.String(m, "type") {
+			case "subcat":
+				subcats = append(subcats, t)
+			case "file":
+				files = append(files, t)
+			default:
+				pagesList = append(pagesList, t)
+			}
 		}
-		b.WriteString("</ul>")
+		var b strings.Builder
+		b.WriteString("<hr><h2>All Pages in " + quote(title) + "</h2><div class=\"mw-parser-output\">")
+		writeGroup := func(heading string, items []string) {
+			if len(items) == 0 {
+				return
+			}
+			if heading != "" {
+				fmt.Fprintf(&b, "<h3>%s (%d)</h3>", quote(heading), len(items))
+			}
+			b.WriteString(`<ul class="my-category-list">`)
+			for _, t := range items {
+				b.WriteString(`<li><a href="` + quote(linkTo(wiki, lang, t)) + `">` + quote(t) + `</a></li>`)
+			}
+			b.WriteString(`</ul>`)
+		}
+		if len(subcats) > 0 || len(files) > 0 {
+			writeGroup("Subcategories", subcats)
+			writeGroup("Pages", pagesList)
+			writeGroup("Media", files)
+		} else {
+			writeGroup("", pagesList)
+		}
 		if next := fandom.String(data["membersdata"], "continue", "cmcontinue"); next != "" {
 			b.WriteString(`<p><a href="` + quote(linkTo(wiki, lang, title)+"?from="+url.QueryEscape(next)) + `">More category members</a></p>`)
 		}
@@ -293,18 +402,58 @@ func (s *Server) renderArticle(w http.ResponseWriter, r *http.Request, wiki, lan
 	case "search":
 		title = query
 		found := asList(fandom.Value(data["search"], "query", "search"))
+		total, hasTotal := fandom.Value(data["search"], "query", "searchinfo", "totalhits").(float64)
+		offset := 0
+		if rawOffset := requestParam(r, "offset"); rawOffset != "" {
+			if n, err := strconv.Atoi(rawOffset); err == nil && n > 0 {
+				offset = n
+			}
+		}
 		var b strings.Builder
-		fmt.Fprintf(&b, "<div class=\"mw-parser-output\"><p>%d results found for <strong>%s</strong></p><ul>", len(found), quote(query))
+		b.WriteString(`<div class="mw-parser-output">`)
+		if hasTotal {
+			fmt.Fprintf(&b, `<p>%d results shown (%.0f total) for <strong>%s</strong></p><ul>`, len(found), total, quote(query))
+		} else {
+			fmt.Fprintf(&b, `<p>%d results found for <strong>%s</strong></p><ul>`, len(found), quote(query))
+		}
 		for _, item := range found {
 			t := fandom.String(item, "title")
 			timestamp := fandom.String(item, "timestamp")
 			date := strings.SplitN(timestamp, "T", 2)[0]
 			wordcount := fandom.Value(item, "wordcount")
 			size, _ := fandom.Value(item, "size").(float64)
-			fmt.Fprintf(&b, "<li class=\"my-result\"><a class=\"my-result__link\" href=\"%s\">%s</a><div class=\"my-result__info\">last edited <time datetime=\"%s\">%s</time>, %v words, %.1f kb</div></li>",
-				quote(linkTo(wiki, lang, t)), quote(t), quote(timestamp), quote(date), wordcount, float64(int(size/100+0.5))/10)
+			fmt.Fprintf(&b, `<li class="my-result"><a class="my-result__link" href="%s">%s</a>`, quote(linkTo(wiki, lang, t)), quote(t))
+			if snippet := sanitizeSearchSnippet(fandom.String(item, "snippet")); snippet != "" {
+				fmt.Fprintf(&b, `<div class="my-result__snippet">%s</div>`, snippet)
+			}
+			fmt.Fprintf(&b, `<div class="my-result__info">last edited <time datetime="%s">%s</time>, %v words, %.1f kb</div></li>`,
+				quote(timestamp), quote(date), wordcount, float64(int(size/100+0.5))/10)
 		}
-		b.WriteString("</ul></div>")
+		b.WriteString(`</ul>`)
+		nextOffset, hasNext := fandom.Value(data["search"], "continue", "sroffset").(float64)
+		if offset > 0 || (hasNext && nextOffset > 0) {
+			base := wikiPrefix(wiki, lang) + "/search?q=" + url.QueryEscape(query)
+			b.WriteString(`<nav class="bw-search-pages" aria-label="Search result pages"><p>`)
+			if offset > 0 {
+				prev := offset - 50
+				if prev < 0 {
+					prev = 0
+				}
+				prevURL := base
+				if prev > 0 {
+					prevURL += "&offset=" + strconv.Itoa(prev)
+				}
+				fmt.Fprintf(&b, `<a href="%s">Previous results</a>`, quote(prevURL))
+			}
+			if offset > 0 && hasNext && nextOffset > 0 {
+				b.WriteString(` · `)
+			}
+			if hasNext && nextOffset > 0 {
+				fmt.Fprintf(&b, `<a href="%s&amp;offset=%.0f">More results</a>`, quote(base), nextOffset)
+			}
+			b.WriteString(`</p></nav>`)
+		}
+		b.WriteString(`</div>`)
 		content = b.String()
 	}
 	if kind != "search" {
@@ -330,7 +479,9 @@ func (s *Server) renderArticle(w http.ResponseWriter, r *http.Request, wiki, lan
 		return
 	}
 	if kind == "wiki" && !strings.HasPrefix(page, "Special:") {
-		content += commentsPlaceholder(wiki, lang, title)
+		if commentTitle, ns, ok := commentsNamespace(info, title); ok {
+			content += commentsPlaceholder(wiki, lang, commentTitle, ns)
+		}
 	}
 	s.layout(w, r, wiki, lang, title, source, content, head, navigation, info)
 }
@@ -399,7 +550,7 @@ func (s *Server) randomPageJSONP(w http.ResponseWriter, r *http.Request, wiki, l
 }
 
 func (s *Server) jsonp(w http.ResponseWriter, r *http.Request, wiki, lang, page, kind, source, query string) {
-	ep := endpoints(kind, page, query)
+	ep := endpointsForRequest(r, kind, page, query)
 	extras := map[string]string{}
 	if lang != "" && kind == "wiki" && strings.Contains(page, ":") {
 		ep[0] = parseEndpoint(page, "categories|sections")
@@ -493,7 +644,7 @@ func (s *Server) postArticle(w http.ResponseWriter, r *http.Request, wiki, lang,
 		}
 	}
 	data := map[string]map[string]any{}
-	for _, e := range endpoints(kind, postPage, query) {
+	for _, e := range endpointsForRequest(r, kind, postPage, query) {
 		d, ok := input[e.name].(map[string]any)
 		if !ok {
 			s.postError(w, "Missing "+e.name+" data.")
@@ -511,4 +662,37 @@ func (s *Server) postError(w http.ResponseWriter, message string) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(400)
 	_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{"code": "breezewiki", "info": message}})
+}
+
+func sanitizeSearchSnippet(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	doc, err := goquery.NewDocumentFromReader(strings.NewReader("<div>" + raw + "</div>"))
+	if err != nil {
+		return quote(raw)
+	}
+	var b strings.Builder
+	var walk func(*goquery.Selection)
+	walk = func(sel *goquery.Selection) {
+		sel.Contents().Each(func(_ int, child *goquery.Selection) {
+			node := child.Get(0)
+			if node == nil {
+				return
+			}
+			if node.Type == 1 { // html.TextNode
+				b.WriteString(quote(node.Data))
+				return
+			}
+			if node.Data == "span" && child.HasClass("searchmatch") {
+				b.WriteString(`<mark class="searchmatch">`)
+				walk(child)
+				b.WriteString(`</mark>`)
+				return
+			}
+			walk(child)
+		})
+	}
+	walk(doc.Find("div").First())
+	return strings.TrimSpace(b.String())
 }

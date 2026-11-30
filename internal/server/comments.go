@@ -14,6 +14,7 @@ import (
 )
 
 type commentPost struct {
+	ID        string `json:"id"`
 	JSONModel string `json:"jsonModel"`
 	CreatedBy struct {
 		Name string `json:"name"`
@@ -31,6 +32,7 @@ type commentPost struct {
 
 type commentPageData struct {
 	Threads []struct {
+		ID        string        `json:"id"`
 		FirstPost commentPost   `json:"firstPost"`
 		Posts     []commentPost `json:"posts"`
 	} `json:"threads"`
@@ -144,12 +146,49 @@ func writeComment(b *strings.Builder, post commentPost, strictProxy bool) {
 	b.WriteString(`</div></div>`)
 }
 
-func commentsPlaceholder(wiki, lang, title string) string {
+func commentsNamespace(info map[string]any, title string) (string, string, bool) {
+	prefix, rest, hasColon := strings.Cut(title, ":")
+	if !hasColon {
+		return title, "0", true
+	}
+	norm := func(s string) string { return strings.ToLower(strings.ReplaceAll(strings.TrimSpace(s), "_", " ")) }
+	normPrefix := norm(prefix)
+	if normPrefix == "user blog" {
+		return rest, "500", true
+	}
+	if normPrefix == "user" || normPrefix == "talk" || normPrefix == "blog" ||
+		normPrefix == "template" || normPrefix == "module" || normPrefix == "mediawiki" ||
+		normPrefix == "help" || normPrefix == "category" || normPrefix == "file" ||
+		normPrefix == "special" || normPrefix == "forum" || normPrefix == "message wall" {
+		return "", "", false
+	}
+	if nsMap, ok := fandom.Value(info, "query", "namespaces").(map[string]any); ok {
+		for idStr, raw := range nsMap {
+			if idStr == "0" {
+				continue
+			}
+			name := norm(fandom.String(raw, "name"))
+			canon := norm(fandom.String(raw, "canonical"))
+			if (name != "" && normPrefix == name) || (canon != "" && normPrefix == canon) {
+				if idStr == "500" {
+					return rest, "500", true
+				}
+				return "", "", false
+			}
+		}
+	}
+	return title, "0", true
+}
+
+func commentsPlaceholder(wiki, lang, title, namespace string) string {
 	target := "/" + wiki
 	if lang != "" {
 		target += "/" + lang
 	}
 	target += "/comments?title=" + url.QueryEscape(title)
+	if namespace != "" && namespace != "0" {
+		target += "&namespace=" + url.QueryEscape(namespace)
+	}
 	return `<section id="comments" class="bw-comments" data-comments-url="` + html.EscapeString(target) + `"><h2>Comments</h2><div class="bw-comments__results">Loading comments…</div></section>`
 }
 
@@ -172,11 +211,20 @@ func (s *Server) comments(w http.ResponseWriter, r *http.Request, wiki, lang str
 			return
 		}
 	}
+	namespace := "0"
+	if rawNS := r.URL.Query().Get("namespace"); rawNS != "" {
+		if n, err := strconv.Atoi(rawNS); err != nil || n < 0 {
+			http.Error(w, "Invalid comments namespace", http.StatusBadRequest)
+			return
+		} else {
+			namespace = strconv.Itoa(n)
+		}
+	}
 	q := url.Values{}
 	q.Set("controller", "ArticleCommentsController")
 	q.Set("method", "getComments")
 	q.Set("title", title)
-	q.Set("namespace", "0")
+	q.Set("namespace", namespace)
 	q.Set("page", strconv.Itoa(page))
 	resource := "/wikia.php?" + q.Encode()
 	if lang != "" {
@@ -201,12 +249,20 @@ func (s *Server) comments(w http.ResponseWriter, r *http.Request, wiki, lang str
 		b.WriteString(`<ol class="bw-comments__threads">`)
 	}
 	for _, thread := range data.Threads {
-		b.WriteString("<li>")
+		if thread.ID != "" {
+			fmt.Fprintf(&b, `<li id="comment-%s">`, html.EscapeString(thread.ID))
+		} else {
+			b.WriteString("<li>")
+		}
 		writeComment(&b, thread.FirstPost, s.Config.True("strict_proxy"))
 		if len(thread.Posts) > 0 {
 			b.WriteString(`<ol class="bw-comments__replies">`)
 			for _, post := range thread.Posts {
-				b.WriteString("<li>")
+				if post.ID != "" {
+					fmt.Fprintf(&b, `<li id="reply-%s">`, html.EscapeString(post.ID))
+				} else {
+					b.WriteString("<li>")
+				}
 				writeComment(&b, post, s.Config.True("strict_proxy"))
 				b.WriteString("</li>")
 			}

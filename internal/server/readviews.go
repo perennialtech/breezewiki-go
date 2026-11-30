@@ -17,17 +17,31 @@ func (s *Server) readView(w http.ResponseWriter, r *http.Request, wiki, lang, pa
 	if r.URL.RawQuery != "" {
 		source += "?" + r.URL.RawQuery
 	}
-	special, _, _ := strings.Cut(page, "/")
+	special, subpage, hasSubpage := strings.Cut(page, "/")
 	switch {
+	case special == "Special:PermanentLink" && hasSubpage && subpage != "":
+		s.revisionViewWithID(w, r, wiki, lang, page, source, subpage, false)
+	case special == "Special:Diff" && hasSubpage && subpage != "":
+		from, to, hasTwo := strings.Cut(subpage, "/")
+		if hasTwo && to != "" {
+			s.revisionDiffRange(w, r, wiki, lang, page, source, from, to)
+		} else {
+			s.revisionDiffRange(w, r, wiki, lang, page, source, "", from)
+		}
 	case q.Get("diff") != "":
-		s.revisionDiff(w, r, wiki, lang, page, source)
+		s.revisionDiffRange(w, r, wiki, lang, page, source, requestParam(r, "oldid"), requestParam(r, "diff"))
 	case q.Get("action") == "history":
 		s.revisionList(w, r, wiki, lang, page, source, "revisions")
+	case q.Get("action") == "info":
+		s.pageInfo(w, r, wiki, lang, page, source)
 	case q.Get("action") == "raw" || q.Get("oldid") != "" && (q.Get("action") == "" || q.Get("action") == "view"):
-		s.revisionView(w, r, wiki, lang, page, source)
+		s.revisionViewWithID(w, r, wiki, lang, page, source, requestParam(r, "oldid"), requestParam(r, "action") == "raw")
+	case strings.HasPrefix(page, "Message_Wall:"):
+		s.messageWall(w, r, wiki, lang, page, source)
+	case strings.HasPrefix(page, "Map:"):
+		s.interactiveMap(w, r, wiki, lang, page, source)
 	case q.Get("action") != "" && q.Get("action") != "view",
-		q.Has("commentId"), strings.HasPrefix(page, "Message_Wall:"),
-		strings.HasPrefix(page, "Map:"), special == "Special:UserLogin",
+		special == "Special:UserLogin",
 		special == "Special:CreateAccount", special == "Special:Preferences",
 		special == "Special:CreatePage":
 		s.redirect(w, source)
@@ -84,9 +98,8 @@ func (s *Server) readUnavailable(w http.ResponseWriter, r *http.Request, wiki, l
 	s.html(w, http.StatusBadGateway, out)
 }
 
-func (s *Server) revisionView(w http.ResponseWriter, r *http.Request, wiki, lang, page, source string) {
-	oldid := requestParam(r, "oldid")
-	if requestParam(r, "action") == "raw" {
+func (s *Server) revisionViewWithID(w http.ResponseWriter, r *http.Request, wiki, lang, page, source, oldid string, raw bool) {
+	if raw {
 		params := []fandom.Param{param("action", "query"), param("prop", "revisions"),
 			param("rvprop", "content"), param("rvslots", "main")}
 		if oldid != "" {
@@ -134,8 +147,7 @@ func revisionID(item any, key string) string {
 	return ""
 }
 
-func (s *Server) revisionDiff(w http.ResponseWriter, r *http.Request, wiki, lang, page, source string) {
-	from, to := requestParam(r, "oldid"), requestParam(r, "diff")
+func (s *Server) revisionDiffRange(w http.ResponseWriter, r *http.Request, wiki, lang, page, source, from, to string) {
 	params := []fandom.Param{param("action", "compare"), param("prop", "title|ids|diff")}
 	if from == "" {
 		params = append(params, param("fromrev", to), param("torelative", "prev"))
@@ -164,7 +176,11 @@ func (s *Server) revisionDiff(w http.ResponseWriter, r *http.Request, wiki, lang
 	if diff == "" {
 		content += "<p>No changes between these revisions.</p>"
 	}
-	s.page(w, r, wiki, lang, "Changes to "+strings.ReplaceAll(page, "_", " "), source, content, "",
+	diffTitle := fandom.String(comparison, "totitle")
+	if diffTitle == "" {
+		diffTitle = strings.ReplaceAll(page, "_", " ")
+	}
+	s.page(w, r, wiki, lang, "Changes to "+diffTitle, source, content, "",
 		s.Fandom.SiteInfo(r.Context(), wiki, lang))
 }
 
@@ -201,6 +217,10 @@ func (s *Server) revisionList(w http.ResponseWriter, r *http.Request, wiki, lang
 		list = revisions(data)
 	}
 	var b strings.Builder
+	if mode == "usercontribs" {
+		user := strings.ReplaceAll(strings.TrimPrefix(page, "Special:Contributions/"), "_", " ")
+		b.WriteString(userNavHTML(wiki, lang, user, "contribs"))
+	}
 	b.WriteString(`<ul class="bw-revisions">`)
 	for _, item := range list {
 		name := fandom.String(item, "title")
@@ -297,4 +317,111 @@ func cleanReadView(body *goquery.Selection, prefix string) {
 			}
 		}
 	})
+}
+
+func (s *Server) pageInfo(w http.ResponseWriter, r *http.Request, wiki, lang, page, source string) {
+	data := s.readAPI(r, wiki, lang,
+		param("action", "query"),
+		param("titles", page),
+		param("prop", "info|revisions|categories|langlinks"),
+		param("inprop", "protection|talkid|subjectid|displaytitle"),
+		param("rvprop", "ids|timestamp|user|size"),
+		param("cllimit", "max"),
+		param("lllimit", "max"),
+	)
+	pages := asList(fandom.Value(data, "query", "pages"))
+	if len(pages) == 0 {
+		s.readUnavailable(w, r, wiki, lang, page, source)
+		return
+	}
+	item, _ := pages[0].(map[string]any)
+	if missing, _ := item["missing"].(bool); missing {
+		s.notFound(w, r)
+		return
+	}
+	title := fandom.String(item, "title")
+	if title == "" {
+		title = strings.ReplaceAll(page, "_", " ")
+	}
+	pageLink := linkTo(wiki, lang, title)
+	var b strings.Builder
+	b.WriteString(`<div class="mw-parser-output">`)
+	fmt.Fprintf(&b, `<p><a href="%s">Read page</a> · <a href="%s?action=history">History</a> · <a href="%s?action=raw">View source</a> · <a href="%s">What links here</a></p>`,
+		quote(pageLink), quote(pageLink), quote(pageLink), quote(linkTo(wiki, lang, "Special:WhatLinksHere/"+title)))
+	b.WriteString(`<h2>Basic information</h2><table class="wikitable mw-page-info"><tbody>`)
+	writeRow := func(label, val string) {
+		if val != "" {
+			fmt.Fprintf(&b, `<tr><th scope="row">%s</th><td>%s</td></tr>`, quote(label), val)
+		}
+	}
+	displayTitle := fandom.String(item, "displaytitle")
+	if displayTitle == "" {
+		displayTitle = title
+	}
+	writeRow("Display title", quote(displayTitle))
+	if pid, ok := item["pageid"].(float64); ok && pid > 0 {
+		writeRow("Page ID", fmt.Sprintf("%.0f", pid))
+	}
+	if ns, ok := item["ns"].(float64); ok {
+		writeRow("Namespace ID", fmt.Sprintf("%.0f", ns))
+	}
+	writeRow("Content model", quote(fandom.String(item, "contentmodel")))
+	writeRow("Page content language", quote(fandom.String(item, "pagelanguage")))
+	if length, ok := item["length"].(float64); ok {
+		writeRow("Page length (in bytes)", fmt.Sprintf("%.0f", length))
+	}
+	revs := asList(item["revisions"])
+	if len(revs) > 0 {
+		rev := revs[0]
+		if revID := revisionID(rev, "revid"); revID != "" {
+			writeRow("Latest revision", fmt.Sprintf(`<a href="%s?oldid=%s">%s</a>`, quote(pageLink), quote(revID), quote(revID)))
+		}
+		if ts := fandom.String(rev, "timestamp"); ts != "" {
+			writeRow("Latest edit date", fmt.Sprintf(`<time datetime="%s">%s</time>`, quote(ts), quote(strings.ReplaceAll(strings.TrimSuffix(ts, "Z"), "T", " ")+" UTC")))
+		}
+		if user := fandom.String(rev, "user"); user != "" {
+			writeRow("Latest editor", fmt.Sprintf(`<a href="%s">%s</a>`, quote(linkTo(wiki, lang, "User:"+user)), quote(user)))
+		}
+	}
+	protections := asList(item["protection"])
+	if len(protections) > 0 {
+		var parts []string
+		for _, prot := range protections {
+			pt := fandom.String(prot, "type")
+			level := fandom.String(prot, "level")
+			expiry := fandom.String(prot, "expiry")
+			if pt != "" && level != "" {
+				entry := pt + ": " + level
+				if expiry != "" && expiry != "infinity" {
+					entry += " (expires " + expiry + ")"
+				}
+				parts = append(parts, quote(entry))
+			}
+		}
+		writeRow("Page protection", strings.Join(parts, ", "))
+	}
+	b.WriteString(`</tbody></table>`)
+	if cats := asList(item["categories"]); len(cats) > 0 {
+		fmt.Fprintf(&b, `<h2>Categories (%d)</h2><ul>`, len(cats))
+		for _, c := range cats {
+			ct := fandom.String(c, "title")
+			if ct != "" {
+				fmt.Fprintf(&b, `<li><a href="%s">%s</a></li>`, quote(linkTo(wiki, lang, ct)), quote(strings.TrimPrefix(ct, "Category:")))
+			}
+		}
+		b.WriteString(`</ul>`)
+	}
+	if lls := asList(item["langlinks"]); len(lls) > 0 {
+		fmt.Fprintf(&b, `<h2>Other languages (%d)</h2><ul>`, len(lls))
+		for _, ll := range lls {
+			llLang := fandom.String(ll, "lang")
+			llTitle := fandom.String(ll, "title")
+			if llLang != "" {
+				fmt.Fprintf(&b, `<li>%s: %s</li>`, quote(llLang), quote(llTitle))
+			}
+		}
+		b.WriteString(`</ul>`)
+	}
+	b.WriteString(`</div>`)
+	s.page(w, r, wiki, lang, "Information for "+title, source, b.String(), "", s.Fandom.SiteInfo(r.Context(), wiki, lang))
 }

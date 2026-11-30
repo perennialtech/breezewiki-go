@@ -127,3 +127,172 @@ func TestHomepageReadViews(t *testing.T) {
 		t.Fatalf("edit handoff %d %s", res.Code, res.Header().Get("Location"))
 	}
 }
+
+func TestReadViewNavigationAndMediaWikiViews(t *testing.T) {
+	nav := map[string]any{"query": map[string]any{"allmessages": []any{map[string]any{
+		"content": "*Character|Characters",
+	}}}}
+	s, _ := mockServer(t, nil, func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch {
+		case q.Get("meta") == "allmessages":
+			_ = json.NewEncoder(w).Encode(nav)
+		case q.Get("action") == "parse" && q.Get("oldid") == "2216140":
+			_, _ = io.WriteString(w, `{"parse":{"title":"Quest","text":"<p>Archived quest revision</p>"}}`)
+		case q.Get("action") == "compare":
+			if q.Get("fromrev") == "2216140" && q.Get("torelative") == "prev" {
+				_, _ = io.WriteString(w, `{"compare":{"fromtitle":"Quest","totitle":"Quest","fromrevid":2216139,"torevid":2216140,"body":"<tr><td>Old</td><td>New</td></tr>"}}`)
+				return
+			}
+			if q.Get("fromrev") == "100" && q.Get("torev") == "200" {
+				_, _ = io.WriteString(w, `{"compare":{"fromtitle":"Quest","totitle":"Quest","fromrevid":100,"torevid":200,"body":"<tr><td>A</td><td>B</td></tr>"}}`)
+				return
+			}
+			t.Errorf("unexpected compare query: %s", q.Encode())
+		case q.Get("prop") == "info|revisions|categories|langlinks":
+			_, _ = io.WriteString(w, `{"query":{"pages":[{"pageid":42,"ns":0,"title":"Genshin Impact Wiki","contentmodel":"wikitext","pagelanguage":"en","length":1234,"displaytitle":"Genshin Impact Wiki","protection":[{"type":"edit","level":"sysop","expiry":"infinity"}],"revisions":[{"revid":999,"timestamp":"2026-11-30T10:00:00Z","user":"Editor"}],"categories":[{"title":"Category:Genshin Impact Wiki"}]}]}}`)
+		default:
+			upstreamAPI(w, r)
+		}
+	})
+
+	perm := response(s, "GET", "/genshin-impact/wiki/Special:PermanentLink/2216140", nil, nil)
+	for _, want := range []string{"Archived quest revision", "Revision 2216140", `<ul class="bw-wiki-navigation">`, `/genshin-impact/wiki/Character`} {
+		if perm.Code != 200 || !strings.Contains(perm.Body.String(), want) {
+			t.Errorf("PermanentLink %d missing %q", perm.Code, want)
+		}
+	}
+
+	diff1 := response(s, "GET", "/genshin-impact/wiki/Special:Diff/2216140", nil, nil)
+	for _, want := range []string{"Changes to Quest", "<tr><td>Old</td><td>New</td></tr>", `<ul class="bw-wiki-navigation">`} {
+		if diff1.Code != 200 || !strings.Contains(diff1.Body.String(), want) {
+			t.Errorf("Special:Diff single %d missing %q", diff1.Code, want)
+		}
+	}
+
+	diff2 := response(s, "GET", "/genshin-impact/wiki/Special:Diff/100/200", nil, nil)
+	if diff2.Code != 200 || !strings.Contains(diff2.Body.String(), "<tr><td>A</td><td>B</td></tr>") {
+		t.Errorf("Special:Diff range %d", diff2.Code)
+	}
+
+	info := response(s, "GET", "/genshin-impact/wiki/Genshin_Impact_Wiki?action=info", nil, nil)
+	for _, want := range []string{"Information for Genshin Impact Wiki", "Page ID", "42", "edit: sysop", `href="/genshin-impact/wiki/User:Editor"`, `href="/genshin-impact/wiki/Category:Genshin_Impact_Wiki"`, `<ul class="bw-wiki-navigation">`} {
+		if info.Code != 200 || !strings.Contains(info.Body.String(), want) {
+			t.Errorf("action=info %d missing %q", info.Code, want)
+		}
+	}
+}
+
+func TestMessageWallAndUserNavigation(t *testing.T) {
+	s, _ := mockServer(t, map[string]string{"feature_jsonp::enabled": "false"}, func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch {
+		case q.Get("list") == "users" && q.Get("ususers") == "MartinZ02":
+			_, _ = io.WriteString(w, `{"query":{"users":[{"userid":29389294,"name":"MartinZ02"}]}}`)
+		case q.Get("controller") == "MessageWall" && q.Get("method") == "getThreads" && q.Get("wallOwnerId") == "29389294":
+			_, _ = io.WriteString(w, `{"_links":{"next":[{"href":"/next"}]},"_embedded":{"threads":[{"id":"4400000000000534956","title":"Edit discussion","postCount":2,"createdBy":{"name":"ErielVanya"},"creationDate":{"epochSecond":1783527836},"jsonModel":"{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Hello from wall\"}]}]}"}]}}`)
+		case q.Get("controller") == "MessageWall" && q.Get("method") == "getThread" && q.Get("threadId") == "4400000000000534956":
+			_, _ = io.WriteString(w, `{"id":"4400000000000534956","firstPostId":"10","title":"Edit discussion","createdBy":{"name":"ErielVanya"},"creationDate":{"epochSecond":1783527836},"jsonModel":"{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Opening post\"}]}]}","_embedded":{"doc:posts":[{"id":"10","createdBy":{"name":"ErielVanya"},"jsonModel":"{}"},{"id":"11","createdBy":{"name":"MartinZ02"},"creationDate":{"epochSecond":1783528000},"jsonModel":"{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Reply text\"}]}]}"}]}}`)
+		case q.Get("action") == "parse" && q.Get("page") == "User:MartinZ02":
+			_, _ = io.WriteString(w, `{"parse":{"title":"User:MartinZ02","text":"<p>Bio text</p>"}}`)
+		default:
+			upstreamAPI(w, r)
+		}
+	})
+
+	wall := response(s, "GET", "/genshin-impact/wiki/Message_Wall:MartinZ02", nil, nil)
+	for _, want := range []string{
+		"Message Wall:MartinZ02", "Edit discussion", "Hello from wall", "ErielVanya",
+		`href="/genshin-impact/wiki/Message_Wall:MartinZ02?threadId=4400000000000534956"`,
+		`href="/genshin-impact/wiki/Message_Wall:MartinZ02?page=1"`,
+		`href="/genshin-impact/wiki/User:MartinZ02"`,
+		`href="/genshin-impact/wiki/Special:Contributions/MartinZ02"`,
+	} {
+		if wall.Code != 200 || !strings.Contains(wall.Body.String(), want) {
+			t.Errorf("Message_Wall list %d missing %q", wall.Code, want)
+		}
+	}
+
+	thread := response(s, "GET", "/genshin-impact/wiki/Message_Wall:MartinZ02?threadId=4400000000000534956", nil, nil)
+	for _, want := range []string{"Opening post", "Reply text", "All messages on MartinZ02&#39;s wall"} {
+		if thread.Code != 200 || !strings.Contains(thread.Body.String(), want) {
+			t.Errorf("Message_Wall thread %d missing %q", thread.Code, want)
+		}
+	}
+
+	userPage := response(s, "GET", "/genshin-impact/wiki/User:MartinZ02", nil, nil)
+	for _, want := range []string{"Bio text", `class="bw-user-nav"`, `href="/genshin-impact/wiki/Message_Wall:MartinZ02"`} {
+		if userPage.Code != 200 || !strings.Contains(userPage.Body.String(), want) {
+			t.Errorf("User page %d missing %q", userPage.Code, want)
+		}
+	}
+}
+
+func TestInteractiveMapView(t *testing.T) {
+	s, _ := mockServer(t, nil, func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch {
+		case q.Get("prop") == "revisions" && q.Get("titles") == "Map:Enkanomiya":
+			_, _ = io.WriteString(w, `{"query":{"pages":[{"title":"Map:Enkanomiya","revisions":[{"slots":{"main":{"content":"{\"mapImage\":\"Enkanomiya Map.png\",\"description\":\"Underground region\",\"coordinateOrder\":\"xy\",\"origin\":\"bottom-left\",\"mapBounds\":[[0,0],[3400,3400]],\"pageCategories\":[\"Interactive Maps\"],\"categories\":[{\"id\":\"2\",\"name\":\"Area\",\"color\":\"#FFC500\"}],\"markers\":[{\"id\":\"1\",\"categoryId\":\"2\",\"position\":[1360,1576],\"popup\":{\"title\":\"Enkanomiya\",\"image\":\"File:Enkanomiya.png\",\"link\":{\"label\":\"Enkanomiya\",\"url\":\"Enkanomiya\"}}}]}"}}}]}]}}`)
+		case q.Get("prop") == "imageinfo":
+			_, _ = io.WriteString(w, `{"query":{"pages":[{"title":"File:Enkanomiya Map.png","imageinfo":[{"url":"https://static.wikia.nocookie.net/gensin-impact/images/e/e0/Enkanomiya_Map.png","width":3400,"height":3400}]},{"title":"File:Enkanomiya.png","imageinfo":[{"thumburl":"https://static.wikia.nocookie.net/gensin-impact/images/e/e1/Enkanomiya.png","url":"https://static.wikia.nocookie.net/gensin-impact/images/e/e1/Enkanomiya.png","width":640,"height":360}]}]}}`)
+		default:
+			upstreamAPI(w, r)
+		}
+	})
+
+	res := response(s, "GET", "/genshin-impact/wiki/Map:Enkanomiya", nil, nil)
+	for _, want := range []string{
+		"Enkanomiya", "Underground region", `class="bw-map"`, `class="bw-map-data"`,
+		"Enkanomiya_Map.png", `/genshin-impact/wiki/Enkanomiya`,
+		`/genshin-impact/wiki/Special:AllMaps`, `/genshin-impact/wiki/Category:Interactive_Maps`,
+	} {
+		if res.Code != 200 || !strings.Contains(res.Body.String(), want) {
+			t.Errorf("Map:Enkanomiya %d missing %q", res.Code, want)
+		}
+	}
+}
+
+func TestAllPagesCategoryAndSearchParity(t *testing.T) {
+	var seenNS, seenPrefix, seenOffset string
+	s, _ := mockServer(t, map[string]string{"feature_jsonp::enabled": "false"}, func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch q.Get("list") {
+		case "allpages":
+			seenNS = q.Get("apnamespace")
+			seenPrefix = q.Get("apprefix")
+			_, _ = io.WriteString(w, `{"query":{"allpages":[{"title":"Category:Food"}]},"continue":{"apcontinue":"Category:Gems"}}`)
+		case "categorymembers":
+			_, _ = io.WriteString(w, `{"query":{"categorymembers":[{"title":"Category:Dishes","type":"subcat"},{"title":"Sweet Madame","type":"page"},{"title":"File:Item Sweet Madame.png","type":"file"}]}}`)
+		case "search":
+			seenOffset = q.Get("sroffset")
+			_, _ = io.WriteString(w, `{"query":{"searchinfo":{"totalhits":120},"search":[{"title":"Furina","snippet":"Hydro <span class=\"searchmatch\">Furina</span> <script>x</script>","timestamp":"2026-11-30T00:00:00Z","wordcount":500,"size":4200}]},"continue":{"sroffset":50}}`)
+		default:
+			upstreamAPI(w, r)
+		}
+	})
+
+	all := response(s, "GET", "/genshin-impact/wiki/Special:AllPages?namespace=14&prefix=F", nil, nil)
+	if all.Code != 200 || seenNS != "14" || seenPrefix != "F" ||
+		!strings.Contains(all.Body.String(), `class="bw-allpages-form"`) ||
+		!strings.Contains(all.Body.String(), `namespace=14&amp;prefix=F`) {
+		t.Fatalf("AllPages filter: %d ns=%q prefix=%q", all.Code, seenNS, seenPrefix)
+	}
+
+	cat := response(s, "GET", "/genshin-impact/wiki/Category:Consumables", nil, nil)
+	for _, want := range []string{"Subcategories (1)", "Pages (1)", "Media (1)", "Category:Dishes", "Sweet Madame", "File:Item Sweet Madame.png"} {
+		if cat.Code != 200 || !strings.Contains(cat.Body.String(), want) {
+			t.Errorf("Category grouping %d missing %q", cat.Code, want)
+		}
+	}
+
+	search := response(s, "GET", "/genshin-impact/search?q=Furina&offset=50", nil, nil)
+	for _, want := range []string{"1 results shown (120 total)", `<mark class="searchmatch">Furina</mark>`, "Previous results", "More results"} {
+		if search.Code != 200 || !strings.Contains(search.Body.String(), want) {
+			t.Errorf("Search parity %d missing %q", search.Code, want)
+		}
+	}
+	if seenOffset != "50" || strings.Contains(search.Body.String(), "<script>x</script>") {
+		t.Fatalf("Search offset=%q or unsafe snippet", seenOffset)
+	}
+}
