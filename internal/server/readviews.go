@@ -41,7 +41,6 @@ func (s *Server) readView(w http.ResponseWriter, r *http.Request, wiki, lang, pa
 	case strings.HasPrefix(page, "Map:"):
 		s.interactiveMap(w, r, wiki, lang, page, source)
 	case q.Get("action") != "" && q.Get("action") != "view",
-		q.Has("commentId"),
 		special == "Special:UserLogin",
 		special == "Special:CreateAccount", special == "Special:Preferences",
 		special == "Special:CreatePage":

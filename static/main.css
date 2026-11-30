@@ -1195,3 +1195,9 @@ html:has(.bw-header) {
     border-radius: 4px;
     margin: 0.4em 0;
 }
+
+.bw-comments__highlight {
+    outline: 2px solid var(--theme-link-color, #2a7ae2);
+    outline-offset: 4px;
+    border-radius: 4px;
+}

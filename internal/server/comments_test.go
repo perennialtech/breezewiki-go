@@ -140,3 +140,48 @@ func TestCommentsUseZeroBasedPages(t *testing.T) {
 		t.Fatalf("newer comments link missing at page one: %d %q", older.Code, requested)
 	}
 }
+
+func TestCommentNamespaceAndDeepLinks(t *testing.T) {
+	var requestedNS, requestedTitle string
+	s, _ := mockServer(t, map[string]string{"feature_jsonp::enabled": "false"}, func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch {
+		case r.URL.Path == "/wikia.php":
+			requestedNS = q.Get("namespace")
+			requestedTitle = q.Get("title")
+			data := commentFixture()
+			thread := data["threads"].([]any)[0].(map[string]any)
+			thread["id"] = "4400000000000551120"
+			thread["posts"].([]any)[0].(map[string]any)["id"] = "4400000000002491913"
+			_ = json.NewEncoder(w).Encode(data)
+		case q.Get("action") == "parse" && strings.HasPrefix(q.Get("page"), "User_blog:"):
+			_, _ = io.WriteString(w, `{"parse":{"title":"User blog:Alice/Post","text":"<p>Blog body</p>"}}`)
+		case q.Get("action") == "parse" && strings.HasPrefix(q.Get("page"), "User:"):
+			_, _ = io.WriteString(w, `{"parse":{"title":"User:Alice","text":"<p>User body</p>"}}`)
+		default:
+			upstreamAPI(w, r)
+		}
+	})
+
+	blog := response(s, "GET", "/test/wiki/User_blog:Alice/Post", nil, nil)
+	if blog.Code != 200 || !strings.Contains(blog.Body.String(), `data-comments-url="/test/comments?title=Alice%2FPost&amp;namespace=500"`) {
+		t.Fatalf("User_blog comments placeholder: %d %s", blog.Code, blog.Body.String())
+	}
+
+	user := response(s, "GET", "/test/wiki/User:Alice", nil, nil)
+	if user.Code != 200 || strings.Contains(user.Body.String(), `id="comments"`) {
+		t.Fatalf("User page should not include article comments: %d", user.Code)
+	}
+
+	deep := response(s, "GET", "/test/wiki/Example?commentId=4400000000000551120", nil, nil)
+	if deep.Code != 200 || !strings.Contains(deep.Body.String(), `id="comments"`) {
+		t.Fatalf("commentId deep link should render locally, got %d", deep.Code)
+	}
+
+	got := response(s, "GET", "/test/comments?title=Alice%2FPost&namespace=500", nil, nil)
+	if got.Code != 200 || requestedNS != "500" || requestedTitle != "Alice/Post" ||
+		!strings.Contains(got.Body.String(), `id="comment-4400000000000551120"`) ||
+		!strings.Contains(got.Body.String(), `id="reply-4400000000002491913"`) {
+		t.Fatalf("blog comment fetch: %d ns=%q title=%q body=%s", got.Code, requestedNS, requestedTitle, got.Body.String())
+	}
+}

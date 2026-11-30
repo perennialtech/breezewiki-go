@@ -333,7 +333,9 @@ func (s *Server) renderArticle(w http.ResponseWriter, r *http.Request, wiki, lan
 		return
 	}
 	if kind == "wiki" && !strings.HasPrefix(page, "Special:") {
-		content += commentsPlaceholder(wiki, lang, title)
+		if commentTitle, ns, ok := commentsNamespace(info, title); ok {
+			content += commentsPlaceholder(wiki, lang, commentTitle, ns)
+		}
 	}
 	s.layout(w, r, wiki, lang, title, source, content, head, navigation, info)
 }
