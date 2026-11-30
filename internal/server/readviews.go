@@ -2,8 +2,11 @@ package server
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
+	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
@@ -19,6 +22,10 @@ func (s *Server) readView(w http.ResponseWriter, r *http.Request, wiki, lang, pa
 	}
 	special, subpage, hasSubpage := strings.Cut(page, "/")
 	switch {
+	case special == "Special:FilePath" && hasSubpage && subpage != "":
+		s.specialFilePath(w, r, wiki, lang, subpage, source)
+	case special == "Special:RandomInCategory" && hasSubpage && subpage != "":
+		s.randomInCategory(w, r, wiki, lang, subpage, source)
 	case special == "Special:PermanentLink" && hasSubpage && subpage != "":
 		s.revisionViewWithID(w, r, wiki, lang, page, source, subpage, false)
 	case special == "Special:Diff" && hasSubpage && subpage != "":
@@ -187,22 +194,53 @@ func (s *Server) revisionDiffRange(w http.ResponseWriter, r *http.Request, wiki,
 func (s *Server) revisionList(w http.ResponseWriter, r *http.Request, wiki, lang, page, source, mode string) {
 	title := "Recent changes"
 	cursor, parentKey := "rccontinue", "old_revid"
+	limit := "50"
+	if rawLim := requestParam(r, "limit"); rawLim != "" {
+		if n, err := strconv.Atoi(rawLim); err == nil && n > 0 && n <= 250 {
+			limit = strconv.Itoa(n)
+		}
+	}
+	nsFilter := ""
+	if rawNS := requestParam(r, "namespace"); rawNS != "" {
+		if n, err := strconv.Atoi(rawNS); err == nil && n >= 0 {
+			nsFilter = strconv.Itoa(n)
+		}
+	}
+	hideMinor := requestParam(r, "hideminor") == "1"
+	hideBots := requestParam(r, "hidebots") == "1"
+
 	params := []fandom.Param{param("action", "query")}
 	switch mode {
 	case "revisions":
 		title = "History of " + strings.ReplaceAll(page, "_", " ")
 		cursor, parentKey = "rvcontinue", "parentid"
 		params = append(params, param("titles", page), param("prop", mode),
-			param("rvlimit", "50"), param("rvprop", "ids|timestamp|user|comment"))
+			param("rvlimit", limit), param("rvprop", "ids|timestamp|user|comment"))
 	case "usercontribs":
 		user := strings.ReplaceAll(strings.TrimPrefix(page, "Special:Contributions/"), "_", " ")
 		title = "Contributions by " + user
 		cursor, parentKey = "uccontinue", "parentid"
-		params = append(params, param("list", mode), param("ucuser", user), param("uclimit", "50"),
+		params = append(params, param("list", mode), param("ucuser", user), param("uclimit", limit),
 			param("ucprop", "ids|title|timestamp|comment"))
+		if nsFilter != "" {
+			params = append(params, param("ucnamespace", nsFilter))
+		}
 	default:
-		params = append(params, param("list", mode), param("rclimit", "50"), param("rctype", "edit|new"),
+		params = append(params, param("list", mode), param("rclimit", limit), param("rctype", "edit|new"),
 			param("rcprop", "ids|title|timestamp|user|comment"))
+		if nsFilter != "" {
+			params = append(params, param("rcnamespace", nsFilter))
+		}
+		var rcShow []string
+		if hideMinor {
+			rcShow = append(rcShow, "!minor")
+		}
+		if hideBots {
+			rcShow = append(rcShow, "!bot")
+		}
+		if len(rcShow) > 0 {
+			params = append(params, param("rcshow", strings.Join(rcShow, "|")))
+		}
 	}
 	if next := requestParam(r, cursor); next != "" {
 		params = append(params, param(cursor, next))
@@ -216,10 +254,64 @@ func (s *Server) revisionList(w http.ResponseWriter, r *http.Request, wiki, lang
 	if mode == "revisions" {
 		list = revisions(data)
 	}
+	siteinfo := s.Fandom.SiteInfo(r.Context(), wiki, lang)
 	var b strings.Builder
 	if mode == "usercontribs" {
 		user := strings.ReplaceAll(strings.TrimPrefix(page, "Special:Contributions/"), "_", " ")
 		b.WriteString(userNavHTML(wiki, lang, user, "contribs"))
+	}
+	if mode == "recentchanges" || mode == "usercontribs" {
+		fmt.Fprintf(&b, `<form class="bw-allpages-form" method="get" action="%s">`, quote(linkTo(wiki, lang, page)))
+		b.WriteString(`<label>Namespace <select name="namespace"><option value="">All namespaces</option>`)
+		type nsOpt struct {
+			id   int
+			name string
+		}
+		var nsOpts []nsOpt
+		if nsMap, ok := fandom.Value(siteinfo, "query", "namespaces").(map[string]any); ok {
+			for idStr, raw := range nsMap {
+				id, err := strconv.Atoi(idStr)
+				if err != nil || id < 0 {
+					continue
+				}
+				name := fandom.String(raw, "name")
+				if id == 0 && name == "" {
+					name = "(Main)"
+				}
+				if name != "" {
+					nsOpts = append(nsOpts, nsOpt{id: id, name: name})
+				}
+			}
+		}
+		sort.Slice(nsOpts, func(i, j int) bool { return nsOpts[i].id < nsOpts[j].id })
+		for _, opt := range nsOpts {
+			sel := ""
+			if strconv.Itoa(opt.id) == nsFilter {
+				sel = ` selected`
+			}
+			fmt.Fprintf(&b, `<option value="%d"%s>%s</option>`, opt.id, sel, quote(opt.name))
+		}
+		b.WriteString(`</select></label> `)
+		b.WriteString(`<label>Limit <select name="limit">`)
+		for _, opt := range []string{"50", "100", "250"} {
+			sel := ""
+			if opt == limit {
+				sel = ` selected`
+			}
+			fmt.Fprintf(&b, `<option value="%s"%s>%s</option>`, opt, sel, opt)
+		}
+		b.WriteString(`</select></label> `)
+		if mode == "recentchanges" {
+			chk := func(v bool) string {
+				if v {
+					return ` checked`
+				}
+				return ""
+			}
+			fmt.Fprintf(&b, `<label><input type="checkbox" name="hideminor" value="1"%s> Hide minor</label> `, chk(hideMinor))
+			fmt.Fprintf(&b, `<label><input type="checkbox" name="hidebots" value="1"%s> Hide bots</label> `, chk(hideBots))
+		}
+		b.WriteString(`<button type="submit">Filter</button></form>`)
 	}
 	b.WriteString(`<ul class="bw-revisions">`)
 	for _, item := range list {
@@ -255,7 +347,7 @@ func (s *Server) revisionList(w http.ResponseWriter, r *http.Request, wiki, lang
 		query.Set(cursor, next)
 		fmt.Fprintf(&b, `<p><a href="?%s">Older entries</a></p>`, quote(query.Encode()))
 	}
-	s.page(w, r, wiki, lang, title, source, b.String(), "", s.Fandom.SiteInfo(r.Context(), wiki, lang))
+	s.page(w, r, wiki, lang, title, source, b.String(), "", siteinfo)
 }
 
 // specialContent keeps Fandom's public list and form markup with the platform
@@ -424,4 +516,71 @@ func (s *Server) pageInfo(w http.ResponseWriter, r *http.Request, wiki, lang, pa
 	}
 	b.WriteString(`</div>`)
 	s.page(w, r, wiki, lang, "Information for "+title, source, b.String(), "", s.Fandom.SiteInfo(r.Context(), wiki, lang))
+}
+
+func (s *Server) specialFilePath(w http.ResponseWriter, r *http.Request, wiki, lang, filename, source string) {
+	params := []fandom.Param{
+		param("action", "query"),
+		param("titles", normalizeFileTitle(filename)),
+		param("prop", "imageinfo"),
+		param("iiprop", "url"),
+	}
+	width := 0
+	if rawW := requestParam(r, "width"); rawW != "" {
+		if n, err := strconv.Atoi(rawW); err == nil && n > 0 {
+			width = n
+			params = append(params, param("iiurlwidth", strconv.Itoa(n)))
+		}
+	}
+	data := s.readAPI(r, wiki, lang, params...)
+	pages := asList(fandom.Value(data, "query", "pages"))
+	if len(pages) == 0 {
+		s.notFound(w, r)
+		return
+	}
+	infos := asList(fandom.Value(pages[0], "imageinfo"))
+	if len(infos) == 0 {
+		s.notFound(w, r)
+		return
+	}
+	dest := ""
+	if width > 0 {
+		dest = fandom.String(infos[0], "thumburl")
+	}
+	if dest == "" {
+		dest = fandom.String(infos[0], "url")
+	}
+	if dest == "" {
+		s.readUnavailable(w, r, wiki, lang, "Special:FilePath/"+filename, source)
+		return
+	}
+	if s.Config.True("strict_proxy") && fandom.AllowedProxyURL(dest) {
+		dest = "/proxy?dest=" + url.QueryEscape(dest)
+	}
+	s.redirect(w, dest)
+}
+
+func (s *Server) randomInCategory(w http.ResponseWriter, r *http.Request, wiki, lang, category, source string) {
+	catTitle := category
+	if !strings.HasPrefix(strings.ToLower(catTitle), "category:") {
+		catTitle = "Category:" + catTitle
+	}
+	data := s.readAPI(r, wiki, lang,
+		param("action", "query"),
+		param("list", "categorymembers"),
+		param("cmtitle", catTitle),
+		param("cmlimit", "500"),
+	)
+	members := asList(fandom.Value(data, "query", "categorymembers"))
+	if len(members) == 0 {
+		s.notFound(w, r)
+		return
+	}
+	pick := members[rand.IntN(len(members))]
+	title := fandom.String(pick, "title")
+	if title == "" {
+		s.notFound(w, r)
+		return
+	}
+	s.redirect(w, linkTo(wiki, lang, title))
 }

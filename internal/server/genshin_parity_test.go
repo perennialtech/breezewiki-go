@@ -296,3 +296,64 @@ func TestAllPagesCategoryAndSearchParity(t *testing.T) {
 		t.Fatalf("Search offset=%q or unsafe snippet", seenOffset)
 	}
 }
+
+func TestDiscussionCategoriesSortingAndPagination(t *testing.T) {
+	var seenForum, seenSort, seenPage string
+	s, _ := mockServer(t, nil, func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if q.Get("controller") == "DiscussionThread" && q.Get("method") == "getThreads" {
+			seenForum = q.Get("forumId")
+			seenSort = q.Get("sortKey")
+			seenPage = q.Get("page")
+			_, _ = io.WriteString(w, `{"_links":{"next":[{"href":"/next"}]},"_embedded":{"forums":[{"id":"1","name":"Root Forum"},{"id":"2025468","name":"General"},{"id":"4400000000000011204","name":"Lore & Theories"}],"threads":[{"id":"999","title":"Snezhnaya Lore","forumId":"4400000000000011204","forumName":"Lore & Theories","postCount":4,"upvoteCount":12,"createdBy":{"name":"Alice"},"creationDate":{"epochSecond":1783527836},"jsonModel":"{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Deep lore\"}]}]}"}]}}`)
+			return
+		}
+		upstreamAPI(w, r)
+	})
+
+	res := response(s, "GET", "/genshin-impact/f?catId=4400000000000011204&sort=trending&page=1", nil, nil)
+	for _, want := range []string{"Snezhnaya Lore", "Deep lore", "Lore &amp; Theories", "General", "Newer posts", "Older posts", `/genshin-impact/f/p/999`} {
+		if res.Code != 200 || !strings.Contains(res.Body.String(), want) {
+			t.Errorf("discussion feed %d missing %q", res.Code, want)
+		}
+	}
+	if seenForum != "4400000000000011204" || seenSort != "trending" || seenPage != "1" {
+		t.Fatalf("unexpected query params forum=%q sort=%q page=%q", seenForum, seenSort, seenPage)
+	}
+}
+
+func TestFilePathRandomInCategoryAndRecentChangesFilters(t *testing.T) {
+	var seenRCNS, seenRCShow, seenRCLimit string
+	s, _ := mockServer(t, nil, func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch {
+		case q.Get("prop") == "imageinfo" && q.Get("titles") == "File:Genshin-Impact-Logo.png":
+			_, _ = io.WriteString(w, `{"query":{"pages":[{"title":"File:Genshin-Impact-Logo.png","imageinfo":[{"url":"https://static.wikia.nocookie.net/gensin-impact/images/2/2a/Genshin-Impact-Logo.png","thumburl":"https://static.wikia.nocookie.net/gensin-impact/images/2/2a/Genshin-Impact-Logo.png/revision/latest/scale-to-width-down/200"}]}]}}`)
+		case q.Get("list") == "categorymembers" && q.Get("cmtitle") == "Category:Playable_Characters":
+			_, _ = io.WriteString(w, `{"query":{"categorymembers":[{"title":"Furina"}]}}`)
+		case q.Get("list") == "recentchanges":
+			seenRCNS = q.Get("rcnamespace")
+			seenRCShow = q.Get("rcshow")
+			seenRCLimit = q.Get("rclimit")
+			_, _ = io.WriteString(w, `{"query":{"recentchanges":[{"title":"Furina","revid":10,"old_revid":9,"timestamp":"2026-11-30T10:00:00Z","user":"Editor"}]}}`)
+		default:
+			upstreamAPI(w, r)
+		}
+	})
+
+	fp := response(s, "GET", "/genshin-impact/wiki/Special:FilePath/Genshin-Impact-Logo.png?width=200", nil, nil)
+	if fp.Code != 302 || !strings.Contains(fp.Header().Get("Location"), "scale-to-width-down/200") {
+		t.Fatalf("Special:FilePath %d -> %q", fp.Code, fp.Header().Get("Location"))
+	}
+
+	ric := response(s, "GET", "/genshin-impact/wiki/Special:RandomInCategory/Playable_Characters", nil, nil)
+	if ric.Code != 302 || ric.Header().Get("Location") != "/genshin-impact/wiki/Furina" {
+		t.Fatalf("Special:RandomInCategory %d -> %q", ric.Code, ric.Header().Get("Location"))
+	}
+
+	rc := response(s, "GET", "/genshin-impact/wiki/Special:RecentChanges?namespace=0&hideminor=1&hidebots=1&limit=100", nil, nil)
+	if rc.Code != 200 || seenRCNS != "0" || seenRCShow != "!minor|!bot" || seenRCLimit != "100" ||
+		!strings.Contains(rc.Body.String(), `name="hideminor"`) {
+		t.Fatalf("RecentChanges filter %d ns=%q show=%q limit=%q", rc.Code, seenRCNS, seenRCShow, seenRCLimit)
+	}
+}

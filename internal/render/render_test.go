@@ -407,3 +407,14 @@ func TestWideTableKeyboardScrolling(t *testing.T) {
 	got := mustRewrite(t, `<table class="va-table"><tr><th>Long heading</th></tr><tr><td>Large table</td></tr></table>`)
 	requireContains(t, got, `<div class="table-scroller" role="region" aria-label="Scrollable table" tabindex="0"><table class="va-table"`)
 }
+
+func TestYouTubeIframePreservedWithNoCookie(t *testing.T) {
+	got := mustRewrite(t, `<div><iframe title="Play video" src="//www.youtube.com/embed/39SWbBnCl4g?start=12" width="250" height="141"></iframe></div>`)
+	requireContains(t, got,
+		`<iframe`,
+		`src="https://www.youtube-nocookie.com/embed/39SWbBnCl4g?start=12"`,
+		`referrerpolicy="strict-origin-when-cross-origin"`,
+		`allowfullscreen=""`,
+	)
+	requireAbsent(t, got, `iframe-alternative`)
+}

@@ -16,6 +16,7 @@ type interactiveMapSpec struct {
 	CoordinateOrder string                 `json:"coordinateOrder"`
 	Origin          string                 `json:"origin"`
 	MapBounds       [][]float64            `json:"mapBounds"`
+	MarkerProgress  bool                   `json:"markerProgress"`
 	PageCategories  []string               `json:"pageCategories"`
 	Categories      []interactiveMapCat    `json:"categories"`
 	Markers         []interactiveMapMarker `json:"markers"`
@@ -46,7 +47,9 @@ type interactiveMapMarker struct {
 }
 
 type mapRenderPayload struct {
-	Title       string              `json:"title"`
+	MapKey         string              `json:"mapKey"`
+	Title          string              `json:"title"`
+	MarkerProgress bool                `json:"markerProgress"`
 	ImageURL    string              `json:"imageUrl"`
 	Width       float64             `json:"width"`
 	Height      float64             `json:"height"`
@@ -229,10 +232,12 @@ func (s *Server) interactiveMap(w http.ResponseWriter, r *http.Request, wiki, la
 
 	title := strings.ReplaceAll(strings.TrimPrefix(page, "Map:"), "_", " ")
 	payload := mapRenderPayload{
-		Title:    title,
-		ImageURL: imageURL,
-		Width:    dims[0],
-		Height:   dims[1],
+		MapKey:         wiki + ":" + page,
+		Title:          title,
+		MarkerProgress: spec.MarkerProgress,
+		ImageURL:       imageURL,
+		Width:          dims[0],
+		Height:         dims[1],
 	}
 	for _, c := range spec.Categories {
 		color := c.Color

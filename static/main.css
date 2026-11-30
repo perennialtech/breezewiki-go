@@ -1226,3 +1226,23 @@ html:has(.bw-header) {
     padding: 0 0.12em;
     border-radius: 2px;
 }
+
+.bw-map__marker--found {
+    opacity: 0.4;
+}
+.bw-map__found-toggle,
+.bw-map__popup-found {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    margin: 0.4em 0 0.6em;
+    cursor: pointer;
+    font-size: 0.92em;
+}
+
+.bw-discussion-cats {
+    margin: 0 0 1em;
+    padding: 0.5em 0.75em;
+    border-bottom: 1px solid var(--theme-border-color, #ccc);
+    line-height: 1.7;
+}

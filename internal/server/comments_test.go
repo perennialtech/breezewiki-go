@@ -185,3 +185,22 @@ func TestCommentNamespaceAndDeepLinks(t *testing.T) {
 		t.Fatalf("blog comment fetch: %d ns=%q title=%q body=%s", got.Code, requestedNS, requestedTitle, got.Body.String())
 	}
 }
+
+func TestCommentRewritesFandomWikiLinksLocally(t *testing.T) {
+	s, _ := mockServer(t, nil, func(w http.ResponseWriter, r *http.Request) {
+		data := commentFixture()
+		thread := data["threads"].([]any)[0].(map[string]any)
+		post := thread["firstPost"].(map[string]any)
+		post["jsonModel"] = `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Neuvillette","marks":[{"type":"link","attrs":{"href":"https://genshin-impact.fandom.com/wiki/Neuvillette#Lore"}}]},{"type":"text","text":" and "},{"type":"text","text":"Forum","marks":[{"type":"link","attrs":{"href":"https://genshin-impact.fandom.com/f/p/123"}}]}]}]}`
+		_ = json.NewEncoder(w).Encode(data)
+	})
+	got := response(s, "GET", "/genshin-impact/comments?title=Enkanomiya", nil, nil)
+	for _, want := range []string{`href="/genshin-impact/wiki/Neuvillette#Lore"`, `href="/genshin-impact/f/p/123"`} {
+		if got.Code != 200 || !strings.Contains(got.Body.String(), want) {
+			t.Errorf("comment link rewrite %d missing %q in %s", got.Code, want, got.Body.String())
+		}
+	}
+	if strings.Contains(got.Body.String(), "genshin-impact.fandom.com") {
+		t.Fatalf("comment leaked raw Fandom link: %s", got.Body.String())
+	}
+}

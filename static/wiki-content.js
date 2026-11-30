@@ -45,7 +45,9 @@ function initCollapsibles(root) {
                 child.classList.toggle("bw-content-hidden", !expanded)
             }
             if (control.classList.contains("bw-collapse-button")) {
-                control.textContent = expanded ? "Collapse" : "Expand"
+                const collapseLabel = box.dataset.collapsetext || "Collapse"
+                const expandLabel = box.dataset.expandtext || "Expand"
+                control.textContent = expanded ? collapseLabel : expandLabel
             }
         }
         const expanded = !box.classList.contains("mw-collapsed")
