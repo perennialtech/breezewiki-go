@@ -169,23 +169,54 @@ func TestJSONPAndPost(t *testing.T) {
 }
 
 func TestKnownFandomWikiAliases(t *testing.T) {
-	s, _ := mockServer(t, nil, upstreamAPI)
+	aliases := map[string]string{
+		"bfdi":         "battlefordreamisland",
+		"mspa":         "mspaintadventures",
+		"wookieepedia": "starwars",
+	}
+	s, remote := mockServer(t, nil, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			wiki := strings.SplitN(strings.TrimPrefix(r.URL.Path, "/"), "/", 2)[0]
+			if canonical, ok := aliases[wiki]; ok {
+				w.Header().Set("Location", "https://"+canonical+".fandom.com/api.php")
+				w.WriteHeader(http.StatusMovedPermanently)
+				return
+			}
+			if wiki == "unknown" {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			if wiki == "broken" {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		upstreamAPI(w, r)
+	})
+	s.Fandom.Origin = func(wiki string) string { return remote.URL + "/" + wiki }
+
 	for _, tc := range []struct{ path, destination string }{
 		{"/bfdi/wiki/Battle_for_Dream_Island", "/battlefordreamisland/wiki/Battle_for_Dream_Island"},
 		{"/mspa/wiki/Homestuck?oldid=99", "/mspaintadventures/wiki/Homestuck?oldid=99"},
+		{"/wookieepedia/wiki/Luke_Skywalker", "/starwars/wiki/Luke_Skywalker"},
 		{"/bfdi/wiki/Some%20Page?redirect=no", "/battlefordreamisland/wiki/Some%20Page?redirect=no"},
 		{"/b%66di/wiki/Page?oldid=99", "/battlefordreamisland/wiki/Page?oldid=99"},
 		{"/bfdi%2Fwiki%2FPage?oldid=99", "/battlefordreamisland%2Fwiki%2FPage?oldid=99"},
 		{"/mspa", "/mspaintadventures"},
+		{"/search?wikiname=wookieepedia&q=luke", "/starwars/search?q=luke"},
 	} {
 		got := response(s, "GET", tc.path, nil, nil)
 		if got.Code != 302 || got.Header().Get("Location") != tc.destination {
 			t.Errorf("%s: status %d, location %q; want %q", tc.path, got.Code, got.Header().Get("Location"), tc.destination)
 		}
 	}
-	other := response(s, "GET", "/test/wiki/Page", nil, nil)
-	if other.Code != 200 {
-		t.Errorf("unrelated wiki returned %d", other.Code)
+	for _, path := range []string{"/test/wiki/Page", "/unknown/wiki/Page", "/broken/wiki/Page"} {
+		got := response(s, "GET", path, nil, nil)
+		if got.Code != 200 {
+			t.Errorf("%s returned %d, want 200", path, got.Code)
+		}
 	}
 }
 

@@ -36,12 +36,14 @@ type Client struct {
 	deniedStatus int
 	deniedBody   []byte
 	info         map[string]map[string]any
+	aliases      map[string]string
 }
 
 func New(cfg *config.Config) *Client {
 	return &Client{HTTP: &http.Client{Timeout: 5 * time.Second}, Config: cfg,
-		Origin: func(wiki string) string { return "https://" + wiki + ".fandom.com" },
-		info:   make(map[string]map[string]any)}
+		Origin:  func(wiki string) string { return "https://" + wiki + ".fandom.com" },
+		info:    make(map[string]map[string]any),
+		aliases: make(map[string]string)}
 }
 
 // Response includes both the HTTP status and the body; MediaWiki 200 responses
@@ -112,6 +114,9 @@ func (c *Client) get(ctx context.Context, wiki, path, theme string, trackDenied 
 		return Response{}, err
 	}
 	r := Response{Status: res.StatusCode, Body: body, Header: res.Header.Clone()}
+	if res.StatusCode == http.StatusOK && res.Request != nil && res.Request.URL != nil && strings.EqualFold(res.Request.URL.Host, u.Host) {
+		c.cacheAlias(strings.ToLower(wiki), "")
+	}
 	if trackDenied && (r.Status == 403 || r.Status == 406) {
 		c.mu.Lock()
 		c.deniedUntil = time.Now().Add(30 * time.Second)
@@ -121,6 +126,100 @@ func (c *Client) get(ctx context.Context, wiki, path, theme string, trackDenied 
 	}
 	return r, nil
 }
+func (c *Client) cacheAlias(wiki, target string) {
+	c.mu.Lock()
+	if c.aliases == nil {
+		c.aliases = make(map[string]string)
+	}
+	c.aliases[wiki] = target
+	c.mu.Unlock()
+}
+
+// ResolveAlias returns the canonical Fandom wiki subdomain if wiki redirects
+// to another Fandom wiki, or "" when wiki is canonical, unknown, or cannot be
+// verified. Verified alias and canonical results are cached.
+func (c *Client) ResolveAlias(ctx context.Context, wiki string) string {
+	if !ValidWiki(wiki) {
+		return ""
+	}
+	key := strings.ToLower(wiki)
+	c.mu.Lock()
+	if c.aliases != nil {
+		if target, ok := c.aliases[key]; ok {
+			c.mu.Unlock()
+			return target
+		}
+	}
+	if time.Now().Before(c.deniedUntil) {
+		c.mu.Unlock()
+		return ""
+	}
+	c.mu.Unlock()
+
+	origin := c.Origin(key)
+	u, err := url.Parse(origin + "/api.php")
+	if err != nil {
+		return ""
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, u.String(), nil)
+	if err != nil {
+		return ""
+	}
+	req.Header.Set("User-Agent", "BreezeWiki/1.0 ("+canonical(c.Config)+")")
+	if c.Config != nil && c.Config.True("log_outgoing") {
+		log.Printf("out: HEAD %s /api.php", key)
+	}
+	base := c.HTTP
+	if base == nil {
+		base = http.DefaultClient
+	}
+	hc := *base
+	hc.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	res, err := hc.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer res.Body.Close()
+
+	switch res.StatusCode {
+	case http.StatusOK:
+		c.cacheAlias(key, "")
+		return ""
+	case http.StatusMovedPermanently, http.StatusFound, http.StatusTemporaryRedirect, http.StatusPermanentRedirect:
+		loc, err := res.Location()
+		if err != nil {
+			return ""
+		}
+		if target, ok := aliasTarget(key, loc); ok {
+			c.cacheAlias(key, target)
+			return target
+		}
+		if strings.EqualFold(loc.Hostname(), u.Hostname()) {
+			c.cacheAlias(key, "")
+		}
+		return ""
+	default:
+		return ""
+	}
+}
+
+func aliasTarget(wiki string, loc *url.URL) (string, bool) {
+	if loc == nil || (loc.Scheme != "https" && loc.Scheme != "http") {
+		return "", false
+	}
+	if loc.Path != "/api.php" && !strings.HasSuffix(loc.Path, "/api.php") {
+		return "", false
+	}
+	host := strings.ToLower(loc.Hostname())
+	target, ok := strings.CutSuffix(host, ".fandom.com")
+	if !ok || target == "" || target == "www" || target == wiki || !ValidWiki(target) {
+		return "", false
+	}
+	return target, true
+}
+
 func canonical(cfg *config.Config) string {
 	if cfg == nil || !cfg.True("canonical_origin") {
 		return "local"

@@ -167,6 +167,10 @@ func TestFileUsageJSONPContinuation(t *testing.T) {
 
 func TestLocalizedFileUsageJSONPContinuation(t *testing.T) {
 	s, _ := mockServer(t, nil, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead && r.URL.Path == "/api.php" {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
 		t.Errorf("localized JSONP GET should be browser-loaded, got %s", r.URL)
 	})
 	page := response(s, "GET", "/mlp/es/wiki/Archivo:Example.png?from=Next+Token", nil, nil)

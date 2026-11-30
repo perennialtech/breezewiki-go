@@ -56,7 +56,19 @@ func TestPastedFandomURLRedirect(t *testing.T) {
 }
 
 func TestPastedFandomURLResolvesThroughWikiRouter(t *testing.T) {
-	s, _ := mockServer(t, nil, upstreamAPI)
+	s, remote := mockServer(t, nil, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			if strings.HasPrefix(r.URL.Path, "/bfdi/") {
+				w.Header().Set("Location", "https://battlefordreamisland.fandom.com/api.php")
+				w.WriteHeader(http.StatusMovedPermanently)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		upstreamAPI(w, r)
+	})
+	s.Fandom.Origin = func(wiki string) string { return remote.URL + "/" + wiki }
 	local := httptest.NewServer(s)
 	defer local.Close()
 

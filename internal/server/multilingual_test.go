@@ -135,7 +135,14 @@ func TestLocalizedCategoryAndFileNamespaces(t *testing.T) {
 
 func TestLocalizedJSONPUsesBrowserSiteInfoForNamespaces(t *testing.T) {
 	calls := 0
-	s, _ := mockServer(t, nil, func(w http.ResponseWriter, r *http.Request) { calls++; w.WriteHeader(http.StatusServiceUnavailable) })
+	s, _ := mockServer(t, nil, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead && r.URL.Path == "/api.php" {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		calls++
+		w.WriteHeader(http.StatusServiceUnavailable)
+	})
 	for _, route := range []string{"/mlp/es/wiki/Archivo:Example.png", "/mlp/es/wiki/Categor%C3%ADa:Alicornio", "/mlp/es/wiki/Especial:Aleatoria", "/mlp/es/wiki/Especial:Todas_las_p%C3%A1ginas"} {
 		got := response(s, "GET", route, nil, nil)
 		if got.Code != 200 || calls != 0 {
