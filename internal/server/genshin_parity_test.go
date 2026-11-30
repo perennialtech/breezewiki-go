@@ -252,3 +252,47 @@ func TestInteractiveMapView(t *testing.T) {
 		}
 	}
 }
+
+func TestAllPagesCategoryAndSearchParity(t *testing.T) {
+	var seenNS, seenPrefix, seenOffset string
+	s, _ := mockServer(t, map[string]string{"feature_jsonp::enabled": "false"}, func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch q.Get("list") {
+		case "allpages":
+			seenNS = q.Get("apnamespace")
+			seenPrefix = q.Get("apprefix")
+			_, _ = io.WriteString(w, `{"query":{"allpages":[{"title":"Category:Food"}]},"continue":{"apcontinue":"Category:Gems"}}`)
+		case "categorymembers":
+			_, _ = io.WriteString(w, `{"query":{"categorymembers":[{"title":"Category:Dishes","type":"subcat"},{"title":"Sweet Madame","type":"page"},{"title":"File:Item Sweet Madame.png","type":"file"}]}}`)
+		case "search":
+			seenOffset = q.Get("sroffset")
+			_, _ = io.WriteString(w, `{"query":{"searchinfo":{"totalhits":120},"search":[{"title":"Furina","snippet":"Hydro <span class=\"searchmatch\">Furina</span> <script>x</script>","timestamp":"2026-11-30T00:00:00Z","wordcount":500,"size":4200}]},"continue":{"sroffset":50}}`)
+		default:
+			upstreamAPI(w, r)
+		}
+	})
+
+	all := response(s, "GET", "/genshin-impact/wiki/Special:AllPages?namespace=14&prefix=F", nil, nil)
+	if all.Code != 200 || seenNS != "14" || seenPrefix != "F" ||
+		!strings.Contains(all.Body.String(), `class="bw-allpages-form"`) ||
+		!strings.Contains(all.Body.String(), `namespace=14&amp;prefix=F`) {
+		t.Fatalf("AllPages filter: %d ns=%q prefix=%q", all.Code, seenNS, seenPrefix)
+	}
+
+	cat := response(s, "GET", "/genshin-impact/wiki/Category:Consumables", nil, nil)
+	for _, want := range []string{"Subcategories (1)", "Pages (1)", "Media (1)", "Category:Dishes", "Sweet Madame", "File:Item Sweet Madame.png"} {
+		if cat.Code != 200 || !strings.Contains(cat.Body.String(), want) {
+			t.Errorf("Category grouping %d missing %q", cat.Code, want)
+		}
+	}
+
+	search := response(s, "GET", "/genshin-impact/search?q=Furina&offset=50", nil, nil)
+	for _, want := range []string{"1 results shown (120 total)", `<mark class="searchmatch">Furina</mark>`, "Previous results", "More results"} {
+		if search.Code != 200 || !strings.Contains(search.Body.String(), want) {
+			t.Errorf("Search parity %d missing %q", search.Code, want)
+		}
+	}
+	if seenOffset != "50" || strings.Contains(search.Body.String(), "<script>x</script>") {
+		t.Fatalf("Search offset=%q or unsafe snippet", seenOffset)
+	}
+}

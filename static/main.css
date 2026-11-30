@@ -1201,3 +1201,28 @@ html:has(.bw-header) {
     outline-offset: 4px;
     border-radius: 4px;
 }
+
+.bw-allpages-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6em;
+    margin: 0 0 1em;
+}
+.bw-allpages-form select,
+.bw-allpages-form input,
+.bw-allpages-form button {
+    padding: 0.3em 0.55em;
+}
+.my-result__snippet {
+    margin: 0.25em 0;
+    font-size: 0.94em;
+    line-height: 1.45;
+}
+.my-result__snippet mark.searchmatch {
+    background: rgba(255, 213, 79, 0.35);
+    color: inherit;
+    font-weight: 600;
+    padding: 0 0.12em;
+    border-radius: 2px;
+}
