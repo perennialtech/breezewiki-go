@@ -357,3 +357,35 @@ func TestFilePathRandomInCategoryAndRecentChangesFilters(t *testing.T) {
 		t.Fatalf("RecentChanges filter %d ns=%q show=%q limit=%q", rc.Code, seenRCNS, seenRCShow, seenRCLimit)
 	}
 }
+
+func TestUniversalWikiNavigationAndDiscussionPolls(t *testing.T) {
+	nav := map[string]any{"query": map[string]any{"allmessages": []any{map[string]any{
+		"content": "*Characters|Characters\n**Weapons|Weapons",
+	}}}}
+	s, _ := mockServer(t, map[string]string{"feature_jsonp::enabled": "false"}, func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch {
+		case q.Get("meta") == "allmessages":
+			_ = json.NewEncoder(w).Encode(nav)
+		case q.Get("controller") == "DiscussionThread" && q.Get("method") == "getThreads":
+			_, _ = io.WriteString(w, `{"_embedded":{"forums":[],"threads":[{"id":"500","title":"Poll thread","forumName":"General","postCount":1,"upvoteCount":3,"createdBy":{"name":"Alice"},"jsonModel":"{}","_embedded":{"attachments":[{"polls":[{"question":"Best element?","totalVotes":10,"answers":[{"text":"Hydro","votes":7},{"text":"Cryo","votes":3}]}]}]}}]}}`)
+		default:
+			upstreamAPI(w, r)
+		}
+	})
+
+	// Non-Genshin wiki should also receive its MediaWiki:Wiki-navigation automatically.
+	other := response(s, "GET", "/starwars/wiki/Sample_Page", nil, nil)
+	for _, want := range []string{`<ul class="bw-wiki-navigation">`, `/starwars/wiki/Characters`, `/starwars/wiki/Weapons`} {
+		if other.Code != 200 || !strings.Contains(other.Body.String(), want) {
+			t.Errorf("universal nav on starwars %d missing %q", other.Code, want)
+		}
+	}
+
+	poll := response(s, "GET", "/starwars/f?sort=trending", nil, nil)
+	for _, want := range []string{`class="bw-poll"`, "Best element?", "Hydro", "70% (7)", "30% (3)", "10 votes"} {
+		if poll.Code != 200 || !strings.Contains(poll.Body.String(), want) {
+			t.Errorf("discussion poll %d missing %q", poll.Code, want)
+		}
+	}
+}

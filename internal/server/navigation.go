@@ -15,7 +15,7 @@ var navigationEndpoint = endpoint{"navigation", []fandom.Param{
 }}
 
 func hasWikiNavigation(wiki, lang string) bool {
-	return wiki == "genshin-impact" && lang == ""
+	return fandom.ValidWiki(wiki)
 }
 
 type navigationItem struct {
@@ -104,7 +104,7 @@ func articleNavigation(wiki, lang, title string, info, navigation, parsed map[st
 	if len(messages) > 0 {
 		items = wikiNavigation(wiki, lang, fandom.String(messages[0], "content"))
 	}
-	if hasWikiNavigation(wiki, lang) {
+	if len(items) > 0 && hasWikiNavigation(wiki, lang) {
 		_, home := fandom.General(info)
 		items = append([]*navigationItem{{label: "Explore", children: []*navigationItem{
 			{label: "Interactive maps", href: linkTo(wiki, lang, "Special:AllMaps")},
@@ -145,8 +145,9 @@ type cachedNavigation struct {
 	expires time.Time
 }
 
-func (s *Server) loadNavigation(r *http.Request, wiki string) map[string]any {
-	value, _ := s.navigation.Load(wiki)
+func (s *Server) loadNavigation(r *http.Request, wiki, lang string) map[string]any {
+	key := wiki + ":" + lang
+	value, _ := s.navigation.Load(key)
 	cached, _ := value.(cachedNavigation)
 	if time.Now().Before(cached.expires) {
 		return cached.data
@@ -155,15 +156,19 @@ func (s *Server) loadNavigation(r *http.Request, wiki string) map[string]any {
 	for _, p := range navigationEndpoint.params {
 		q.Add(p.Key, p.Value)
 	}
-	res, err := s.Fandom.GetWithoutDenyCache(r.Context(), wiki, "/api.php?"+q.Encode(), "")
+	path := "/api.php?" + q.Encode()
+	if lang != "" {
+		path = "/" + lang + path
+	}
+	res, err := s.Fandom.GetWithoutDenyCache(r.Context(), wiki, path, "")
 	if err == nil && res.Status == http.StatusOK {
 		if data, err := res.JSON(); err == nil && fandom.ErrorCode(data) == "" {
-			s.navigation.Store(wiki, cachedNavigation{data, time.Now().Add(10 * time.Minute)})
+			s.navigation.Store(key, cachedNavigation{data, time.Now().Add(10 * time.Minute)})
 			return data
 		}
 	}
 	if cached.data != nil {
-		s.navigation.Store(wiki, cachedNavigation{cached.data, time.Now().Add(time.Minute)})
+		s.navigation.Store(key, cachedNavigation{cached.data, time.Now().Add(time.Minute)})
 	}
 	return cached.data
 }

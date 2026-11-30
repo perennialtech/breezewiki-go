@@ -334,7 +334,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request, wiki, lang, title,
 	navigation := ""
 	if hasWikiNavigation(wiki, lang) {
 		var err error
-		navigation, err = rewriteContent(articleNavigation(wiki, lang, title, siteinfo, s.loadNavigation(r, wiki), nil), wiki, lang, false)
+		navigation, err = rewriteContent(articleNavigation(wiki, lang, title, siteinfo, s.loadNavigation(r, wiki, lang), nil), wiki, lang, false)
 		if err != nil {
 			s.internalError(w, err)
 			return

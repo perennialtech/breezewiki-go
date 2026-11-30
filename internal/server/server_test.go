@@ -39,6 +39,10 @@ func response(s *Server, method, target string, body io.Reader, headers map[stri
 func upstreamAPI(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	w.Header().Set("Content-Type", "application/json")
+	if q.Get("meta") == "allmessages" {
+		_, _ = io.WriteString(w, `{"query":{"allmessages":[]}}`)
+		return
+	}
 	if q.Get("meta") == "siteinfo" {
 		_, _ = io.WriteString(w, `{"query":{"general":{"sitename":"Test Wiki","base":"/wiki/Start_Page"},"rightsinfo":{"text":"CC BY-SA","url":"https://license.invalid/"}}}`)
 		return

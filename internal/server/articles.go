@@ -140,7 +140,7 @@ func (s *Server) article(w http.ResponseWriter, r *http.Request, wiki, lang, pag
 	}
 	info := s.Fandom.SiteInfo(r.Context(), wiki, lang)
 	if hasWikiNavigation(wiki, lang) {
-		data["navigation"] = s.loadNavigation(r, wiki)
+		data["navigation"] = s.loadNavigation(r, wiki, lang)
 	}
 	s.renderArticle(w, r, wiki, lang, page, kind, source, q, data, info)
 }
