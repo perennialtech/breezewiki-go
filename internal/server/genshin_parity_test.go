@@ -321,3 +321,39 @@ func TestDiscussionCategoriesSortingAndPagination(t *testing.T) {
 		t.Fatalf("unexpected query params forum=%q sort=%q page=%q", seenForum, seenSort, seenPage)
 	}
 }
+
+func TestFilePathRandomInCategoryAndRecentChangesFilters(t *testing.T) {
+	var seenRCNS, seenRCShow, seenRCLimit string
+	s, _ := mockServer(t, nil, func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch {
+		case q.Get("prop") == "imageinfo" && q.Get("titles") == "File:Genshin-Impact-Logo.png":
+			_, _ = io.WriteString(w, `{"query":{"pages":[{"title":"File:Genshin-Impact-Logo.png","imageinfo":[{"url":"https://static.wikia.nocookie.net/gensin-impact/images/2/2a/Genshin-Impact-Logo.png","thumburl":"https://static.wikia.nocookie.net/gensin-impact/images/2/2a/Genshin-Impact-Logo.png/revision/latest/scale-to-width-down/200"}]}]}}`)
+		case q.Get("list") == "categorymembers" && q.Get("cmtitle") == "Category:Playable_Characters":
+			_, _ = io.WriteString(w, `{"query":{"categorymembers":[{"title":"Furina"}]}}`)
+		case q.Get("list") == "recentchanges":
+			seenRCNS = q.Get("rcnamespace")
+			seenRCShow = q.Get("rcshow")
+			seenRCLimit = q.Get("rclimit")
+			_, _ = io.WriteString(w, `{"query":{"recentchanges":[{"title":"Furina","revid":10,"old_revid":9,"timestamp":"2026-11-30T10:00:00Z","user":"Editor"}]}}`)
+		default:
+			upstreamAPI(w, r)
+		}
+	})
+
+	fp := response(s, "GET", "/genshin-impact/wiki/Special:FilePath/Genshin-Impact-Logo.png?width=200", nil, nil)
+	if fp.Code != 302 || !strings.Contains(fp.Header().Get("Location"), "scale-to-width-down/200") {
+		t.Fatalf("Special:FilePath %d -> %q", fp.Code, fp.Header().Get("Location"))
+	}
+
+	ric := response(s, "GET", "/genshin-impact/wiki/Special:RandomInCategory/Playable_Characters", nil, nil)
+	if ric.Code != 302 || ric.Header().Get("Location") != "/genshin-impact/wiki/Furina" {
+		t.Fatalf("Special:RandomInCategory %d -> %q", ric.Code, ric.Header().Get("Location"))
+	}
+
+	rc := response(s, "GET", "/genshin-impact/wiki/Special:RecentChanges?namespace=0&hideminor=1&hidebots=1&limit=100", nil, nil)
+	if rc.Code != 200 || seenRCNS != "0" || seenRCShow != "!minor|!bot" || seenRCLimit != "100" ||
+		!strings.Contains(rc.Body.String(), `name="hideminor"`) {
+		t.Fatalf("RecentChanges filter %d ns=%q show=%q limit=%q", rc.Code, seenRCNS, seenRCShow, seenRCLimit)
+	}
+}
