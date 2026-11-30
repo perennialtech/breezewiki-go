@@ -14,3 +14,31 @@ jobs:
           go-version-file: go.mod
           cache: true
       - run: make ci
+
+  browser-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Install Playwright dependencies
+        working-directory: e2e
+        run: npm ci
+      - name: Install Chromium, Firefox, and WebKit
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Run cross-browser E2E tests
+        run: make test-e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-test-results
+          path: e2e/test-results
+          retention-days: 7
