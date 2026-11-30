@@ -50,7 +50,7 @@ var independentWikiGroups = map[string]wikiGroup{
 	},
 	"SEIWA": {
 		links:       [][2]string{{"SEIWA Website", "https://seiwanetwork.org/"}},
-		description: `<p>The Square Enix Indpendent Wiki Alliance, or SEIWA, is a network of independent wikis established in 2011 and focused on providing high-quality coverage of Square Enix and its content. We work together, along with our affiliates and others, to co-operate and support one another while providing the best-quality content on the various Square Enix video games and media.</p>`,
+		description: `<p>The Square Enix Independent Wiki Alliance, or SEIWA, is a network of independent wikis established in 2011 and focused on providing high-quality coverage of Square Enix and its content. We work together, along with our affiliates and others, to co-operate and support one another while providing the best-quality content on the various Square Enix video games and media.</p>`,
 	},
 	"GWN": {
 		links:       [][2]string{{"Gaming Wiki Network", "https://gamingwikinetwork.org/"}},
@@ -73,7 +73,6 @@ var independentWikiGroups = map[string]wikiGroup{
 	},
 	"Minecraft": {
 		links:       [][2]string{{"Post-Move FAQ", "https://minecraft.wiki/w/Minecraft_Wiki:Moving_from_Fandom"}, {"Pre-Move Discussion", "https://minecraft.fandom.com/wiki/Minecraft_Wiki:Moving_from_Fandom"}, {"In the media: PCGamer", "https://www.pcgamer.com/official-minecraft-wiki-editors-so-furious-at-fandoms-degraded-functionality-and-popups-theyre-overwhelmingly-voting-to-leave-the-site/"}, {"In the media: PCGamesN", "https://www.pcgamesn.com/minecraft/wiki-fandom"}},
-		description: `<p>The wiki was founded by Citricsquid on July 16th, 2009 as a way to document information from Minecraft. Since November 15th, 2010, it has been hosted by Curse Media. On December 12th, 2018, it moved to Fandom as it purchased Curse Media. Since September 24, 2023, it forked from Fandom and has been hosted by Weird Gloop.</p>`,
 	},
 	"Tardis": {
 		links: [][2]string{{"Forking announcement", "https://tardis.wiki/wiki/Tardis:Forking_announcement"}, {"Discussion on Reddit", "https://old.reddit.com/r/doctorwho/comments/1azxmrl/tardis_wiki_has_regenerated/"}},
@@ -93,6 +92,15 @@ var independentWikiGroups = map[string]wikiGroup{
 	},
 }
 
+func isLowerASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < 'a' || s[i] > 'z' {
+			return false
+		}
+	}
+	return len(s) > 0
+}
+
 func externalSearchPage(home, title string) string {
 	query := "search=" + percentEncodeQuery(title) + "&go=Go"
 	base := strings.TrimRight(home, "/")
@@ -100,7 +108,12 @@ func externalSearchPage(home, title string) string {
 		return base + "/Special:Search?" + query
 	}
 	if idx := strings.Index(base, "/wiki/"); idx >= 0 {
-		return base[:idx] + "/wiki/Special:Search?" + query
+		prefix := base[:idx+len("/wiki/")]
+		rest := base[idx+len("/wiki/"):]
+		if slash := strings.IndexByte(rest, '/'); slash >= 2 && slash <= 3 && isLowerASCII(rest[:slash]) {
+			return prefix + rest[:slash+1] + "Special:Search?" + query
+		}
+		return prefix + "Special:Search?" + query
 	}
 	if idx := strings.Index(base, "/w/"); idx >= 0 {
 		return base[:idx] + "/w/Special:Search?" + query
@@ -193,16 +206,19 @@ func externalWikiNotice(opts Options) string {
 	case "parallel":
 		b.WriteString(`<aside class="niwa__parallel"><div class="niwa__summary"><strong class="niwa__header-mini">See also `)
 		noticeLink(&b, goURL, info.Name, "")
-		b.WriteString(`</strong></div><details class="niwa__details"><summary>More information</summary><p>This topic has multiple communities of editors, some active on the Fandom wiki, others active on `)
+		b.WriteString(`</strong></div><details class="niwa__details"><summary>More information</summary>`)
+		b.WriteString(info.Description)
+		b.WriteString(group.description)
+		b.WriteString("<p>This topic has multiple communities of editors, some active on the Fandom wiki, others active on ")
 		b.WriteString(html.EscapeString(info.Name))
 		b.WriteString(".</p><p>For thorough research, be sure to check both communities since they may have different information!</p>")
 		b.WriteString(`<p class="niwa__feedback">`)
 		groupFeedback(&b, group)
 		b.WriteString("</p></details></aside>")
 	case "empty":
-		b.WriteString(`<aside class="niwa__notice niwa__notice--alt"><h1 class="niwa__header">You will be redirected to `)
+		b.WriteString(`<aside class="niwa__notice niwa__notice--alt"><h1 class="niwa__header">`)
 		b.WriteString(html.EscapeString(info.Name))
-		b.WriteString(`.</h1>`)
+		b.WriteString(` has its own website separate from Fandom.</h1>`)
 		noticeLink(&b, goURL, "Take me there! →", "niwa__go")
 		b.WriteString(`<details class="niwa__details"><summary>More information</summary><p>This independent wiki community has its own site separate from Fandom.</p><p class="niwa__feedback" style="text-align: left">`)
 		groupFeedback(&b, group)
@@ -222,7 +238,7 @@ func externalWikiNotice(opts Options) string {
 		b.WriteString(`">OK, got it</a></div><details class="niwa__details"><summary>More information</summary><div class="niwa__cols"><div class="niwa__left">`)
 		b.WriteString(info.Description)
 		b.WriteString(group.description)
-		b.WriteString("<p>This wiki's core community has largely migrated away from Fandom. You should ")
+		b.WriteString("<p>This independent wiki has an active community separate from Fandom. You can ")
 		noticeLink(&b, goURL, "go to "+info.Name+" now!", "")
 		b.WriteString(`</p><p class="niwa__feedback">`)
 		for i, link := range group.links {

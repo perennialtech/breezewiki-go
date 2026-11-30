@@ -307,7 +307,7 @@ func TestPageDefaultsAndNotices(t *testing.T) {
 	}{
 		{"minecraft", "The Minecraft Wiki has its own website separate from Fandom."},
 		{"xenoblade", "See also"},
-		{"calamitymod", "You will be redirected to Official Calamity Mod Wiki"},
+		{"calamitymod", "Official Calamity Mod Wiki has its own website separate from Fandom."},
 		{"unknown", ""},
 	} {
 		got, err := Page(`<p>Content</p>`, Options{Wiki: tc.wiki, Title: "Some Page"})
@@ -329,6 +329,35 @@ func TestPageDefaultsAndNotices(t *testing.T) {
 func TestIndependentWikiDataset(t *testing.T) {
 	if len(independentWikis) != 123 {
 		t.Fatalf("expected 123 wiki aliases, got %d", len(independentWikis))
+	}
+	var entries []independentWiki
+	if err := json.Unmarshal(noticeData, &entries); err != nil {
+		t.Fatalf("unmarshal notices.json: %v", err)
+	}
+	for _, entry := range entries {
+		if len(entry.WikiNames) == 0 {
+			t.Errorf("entry %q has empty wikinames", entry.Name)
+		}
+		if !strings.HasPrefix(entry.Home, "https://") {
+			t.Errorf("entry %q home %q should use https://", entry.Name, entry.Home)
+		}
+		if entry.Banner != "default" && entry.Banner != "parallel" {
+			t.Errorf("entry %q has unclassified banner %q", entry.Name, entry.Banner)
+		}
+		if strings.TrimSpace(entry.Description) == "" {
+			t.Errorf("entry %q has empty description", entry.Name)
+		}
+		if entry.Group == "empty" {
+			t.Errorf("entry %q should not use placeholder group %q", entry.Name, entry.Group)
+		}
+		if entry.Group != "" {
+			if _, ok := independentWikiGroups[entry.Group]; !ok {
+				t.Errorf("entry %q references unknown group %q", entry.Name, entry.Group)
+			}
+		}
+	}
+	if got := externalSearchPage("https://raymanpc.com/wiki/en/Main_Page", "Rayman"); got != "https://raymanpc.com/wiki/en/Special:Search?search=Rayman&go=Go" {
+		t.Errorf("unexpected language-prefixed search URL: %s", got)
 	}
 	for _, wiki := range []string{"pokemon", "terraria", "runescape", "zelda", "undertale", "deltarune", "rain-web-comic", "teamfortress", "warframe"} {
 		if _, ok := independentWikis[wiki]; !ok {
