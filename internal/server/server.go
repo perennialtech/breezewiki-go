@@ -94,11 +94,8 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	if m := wikiPath.FindStringSubmatch(uri); m != nil {
 		wiki, rest := m[1], m[2]
 		var canonical string
-		switch wiki {
-		case "bfdi":
-			canonical = "battlefordreamisland"
-		case "mspa":
-			canonical = "mspaintadventures"
+		if r.Method == http.MethodGet || r.Method == http.MethodHead {
+			canonical = s.Fandom.ResolveAlias(r.Context(), wiki)
 		}
 		if canonical != "" {
 			escaped := r.URL.EscapedPath()
@@ -318,6 +315,9 @@ func (s *Server) globalSearch(w http.ResponseWriter, r *http.Request) {
 	if !fandom.ValidWiki(wiki) {
 		s.notFound(w, r)
 		return
+	}
+	if canonical := s.Fandom.ResolveAlias(r.Context(), wiki); canonical != "" {
+		wiki = canonical
 	}
 	if q.Get("q") == "" {
 		s.redirect(w, s.wikiHome(r, wiki, ""))

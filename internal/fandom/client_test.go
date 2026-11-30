@@ -140,3 +140,101 @@ func TestFailedSiteInfoIsRetried(t *testing.T) {
 		t.Fatalf("failed siteinfo permanently cached: attempts %d, first %v, second %v", attempts, first, second)
 	}
 }
+
+func TestResolveAlias(t *testing.T) {
+	var headCalls atomic.Int32
+	var failOnce atomic.Bool
+	failOnce.Store(true)
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			headCalls.Add(1)
+			switch r.URL.Path {
+			case "/bfdi/api.php":
+				w.Header().Set("Location", "https://battlefordreamisland.fandom.com/api.php")
+				w.WriteHeader(http.StatusMovedPermanently)
+			case "/wookieepedia/api.php":
+				w.Header().Set("Location", "https://starwars.fandom.com/api.php")
+				w.WriteHeader(http.StatusMovedPermanently)
+			case "/communaute/api.php":
+				w.Header().Set("Location", "https://communaute.fandom.com/fr/api.php")
+				w.WriteHeader(http.StatusMovedPermanently)
+			case "/wwwredir/api.php":
+				w.Header().Set("Location", "https://www.fandom.com/api.php")
+				w.WriteHeader(http.StatusMovedPermanently)
+			case "/extredir/api.php":
+				w.Header().Set("Location", "https://example.org/api.php")
+				w.WriteHeader(http.StatusMovedPermanently)
+			case "/notvalid/api.php":
+				w.Header().Set("Location", "https://community.fandom.com/wiki/Community_Central:Not_a_valid_community")
+				w.WriteHeader(http.StatusMovedPermanently)
+			case "/canonical/api.php":
+				w.WriteHeader(http.StatusOK)
+			case "/missing/api.php":
+				w.WriteHeader(http.StatusNotFound)
+			case "/flaky/api.php":
+				if failOnce.Swap(false) {
+					w.WriteHeader(http.StatusServiceUnavailable)
+					return
+				}
+				w.Header().Set("Location", "https://recovered.fandom.com/api.php")
+				w.WriteHeader(http.StatusMovedPermanently)
+			case "/denied/api.php":
+				w.WriteHeader(http.StatusForbidden)
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+			return
+		}
+		_, _ = io.WriteString(w, `{"query":{"general":{"sitename":"Known"}}}`)
+	}))
+	defer remote.Close()
+
+	c := New(config.New(map[string]string{"log_outgoing": "false"}))
+	c.HTTP = remote.Client()
+	c.Origin = func(wiki string) string { return remote.URL + "/" + wiki }
+	ctx := context.Background()
+
+	if got := c.ResolveAlias(ctx, "bfdi"); got != "battlefordreamisland" {
+		t.Fatalf("bfdi -> %q, want battlefordreamisland", got)
+	}
+	before := headCalls.Load()
+	if got := c.ResolveAlias(ctx, "BFDI"); got != "battlefordreamisland" || headCalls.Load() != before {
+		t.Fatalf("cached alias lookup failed: got %q, calls %d -> %d", got, before, headCalls.Load())
+	}
+	if got := c.ResolveAlias(ctx, "wookieepedia"); got != "starwars" {
+		t.Fatalf("wookieepedia -> %q, want starwars", got)
+	}
+	if got := c.ResolveAlias(ctx, "canonical"); got != "" {
+		t.Fatalf("canonical -> %q, want empty", got)
+	}
+	before = headCalls.Load()
+	if got := c.ResolveAlias(ctx, "canonical"); got != "" || headCalls.Load() != before {
+		t.Fatalf("canonical wiki was not cached: got %q, calls %d -> %d", got, before, headCalls.Load())
+	}
+	if got := c.ResolveAlias(ctx, "communaute"); got != "" {
+		t.Fatalf("same-host redirect -> %q, want empty", got)
+	}
+	for _, wiki := range []string{"wwwredir", "extredir", "notvalid", "missing"} {
+		if got := c.ResolveAlias(ctx, wiki); got != "" {
+			t.Fatalf("%s -> %q, want empty", wiki, got)
+		}
+	}
+	if got := c.ResolveAlias(ctx, "flaky"); got != "" {
+		t.Fatalf("first flaky call -> %q, want empty", got)
+	}
+	if got := c.ResolveAlias(ctx, "flaky"); got != "recovered" {
+		t.Fatalf("retried flaky call -> %q, want recovered", got)
+	}
+	if got := c.ResolveAlias(ctx, "denied"); got != "" {
+		t.Fatalf("denied call -> %q, want empty", got)
+	}
+	// A 403 on an alias probe must not trigger the 30-second Get deny cache.
+	if res, err := c.Get(ctx, "alreadyfetched", "/api.php", ""); err != nil || res.Status != 200 {
+		t.Fatalf("Get after alias 403: %d %v", res.Status, err)
+	}
+	// A successful same-host Get marks the wiki canonical so ResolveAlias makes no HEAD call.
+	before = headCalls.Load()
+	if got := c.ResolveAlias(ctx, "alreadyfetched"); got != "" || headCalls.Load() != before {
+		t.Fatalf("alreadyfetched should be cached canonical: got %q, calls %d -> %d", got, before, headCalls.Load())
+	}
+}

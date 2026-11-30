@@ -59,6 +59,10 @@ func TestSpecialPages(t *testing.T) {
 
 func TestRandomJSONP(t *testing.T) {
 	s, _ := mockServer(t, nil, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead && r.URL.Path == "/api.php" {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
 		t.Errorf("random page should load through browser JSONP, got %s", r.URL)
 	})
 	page := response(s, "GET", "/test/wiki/Special:Random", nil, nil)
