@@ -38,9 +38,11 @@ func (s *Server) readView(w http.ResponseWriter, r *http.Request, wiki, lang, pa
 		s.revisionViewWithID(w, r, wiki, lang, page, source, requestParam(r, "oldid"), requestParam(r, "action") == "raw")
 	case strings.HasPrefix(page, "Message_Wall:"):
 		s.messageWall(w, r, wiki, lang, page, source)
+	case strings.HasPrefix(page, "Map:"):
+		s.interactiveMap(w, r, wiki, lang, page, source)
 	case q.Get("action") != "" && q.Get("action") != "view",
 		q.Has("commentId"),
-		strings.HasPrefix(page, "Map:"), special == "Special:UserLogin",
+		special == "Special:UserLogin",
 		special == "Special:CreateAccount", special == "Special:Preferences",
 		special == "Special:CreatePage":
 		s.redirect(w, source)

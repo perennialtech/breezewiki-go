@@ -227,3 +227,28 @@ func TestMessageWallAndUserNavigation(t *testing.T) {
 		}
 	}
 }
+
+func TestInteractiveMapView(t *testing.T) {
+	s, _ := mockServer(t, nil, func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch {
+		case q.Get("prop") == "revisions" && q.Get("titles") == "Map:Enkanomiya":
+			_, _ = io.WriteString(w, `{"query":{"pages":[{"title":"Map:Enkanomiya","revisions":[{"slots":{"main":{"content":"{\"mapImage\":\"Enkanomiya Map.png\",\"description\":\"Underground region\",\"coordinateOrder\":\"xy\",\"origin\":\"bottom-left\",\"mapBounds\":[[0,0],[3400,3400]],\"pageCategories\":[\"Interactive Maps\"],\"categories\":[{\"id\":\"2\",\"name\":\"Area\",\"color\":\"#FFC500\"}],\"markers\":[{\"id\":\"1\",\"categoryId\":\"2\",\"position\":[1360,1576],\"popup\":{\"title\":\"Enkanomiya\",\"image\":\"File:Enkanomiya.png\",\"link\":{\"label\":\"Enkanomiya\",\"url\":\"Enkanomiya\"}}}]}"}}}]}]}}`)
+		case q.Get("prop") == "imageinfo":
+			_, _ = io.WriteString(w, `{"query":{"pages":[{"title":"File:Enkanomiya Map.png","imageinfo":[{"url":"https://static.wikia.nocookie.net/gensin-impact/images/e/e0/Enkanomiya_Map.png","width":3400,"height":3400}]},{"title":"File:Enkanomiya.png","imageinfo":[{"thumburl":"https://static.wikia.nocookie.net/gensin-impact/images/e/e1/Enkanomiya.png","url":"https://static.wikia.nocookie.net/gensin-impact/images/e/e1/Enkanomiya.png","width":640,"height":360}]}]}}`)
+		default:
+			upstreamAPI(w, r)
+		}
+	})
+
+	res := response(s, "GET", "/genshin-impact/wiki/Map:Enkanomiya", nil, nil)
+	for _, want := range []string{
+		"Enkanomiya", "Underground region", `class="bw-map"`, `class="bw-map-data"`,
+		"Enkanomiya_Map.png", `/genshin-impact/wiki/Enkanomiya`,
+		`/genshin-impact/wiki/Special:AllMaps`, `/genshin-impact/wiki/Category:Interactive_Maps`,
+	} {
+		if res.Code != 200 || !strings.Contains(res.Body.String(), want) {
+			t.Errorf("Map:Enkanomiya %d missing %q", res.Code, want)
+		}
+	}
+}
