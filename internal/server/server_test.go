@@ -109,7 +109,7 @@ func TestPageRoutesStandard(t *testing.T) {
 func TestClientThemeAndRedirects(t *testing.T) {
 	var cookie string
 	s, _ := mockServer(t, map[string]string{"feature_jsonp::enabled": "false"}, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("meta") == "siteinfo" {
+		if meta := r.URL.Query().Get("meta"); meta == "siteinfo" || meta == "allmessages" {
 			upstreamAPI(w, r)
 			return
 		}
@@ -277,7 +277,7 @@ func TestFileLatestUploadDate(t *testing.T) {
 func TestSearchRequestsMoreThanTenResults(t *testing.T) {
 	var requestedLimit string
 	s, _ := mockServer(t, map[string]string{"feature_jsonp::enabled": "false"}, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("meta") == "siteinfo" {
+		if meta := r.URL.Query().Get("meta"); meta == "siteinfo" || meta == "allmessages" {
 			upstreamAPI(w, r)
 			return
 		}
