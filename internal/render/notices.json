@@ -13,10 +13,9 @@
   },
   {
     "wikinames": [
-      "pokemon",
-      "monster"
+      "pokemon"
     ],
-    "banner": "default",
+    "banner": "parallel",
     "group": "NIWA",
     "name": "Bulbapedia",
     "home": "https://bulbapedia.bulbagarden.net/wiki/Main_Page",
@@ -38,8 +37,8 @@
     "wikinames": [
       "dragonquest"
     ],
-    "banner": "default",
-    "group": "NIWA",
+    "banner": "parallel",
+    "group": "",
     "name": "Dragon Quest Wiki",
     "home": "https://dragon-quest.org/wiki/Main_Page",
     "logo": "https://niwanetwork.org/images/logos/dragonquestwiki.png",
@@ -49,7 +48,7 @@
     "wikinames": [
       "fireemblem"
     ],
-    "banner": "default",
+    "banner": "parallel",
     "group": "NIWA",
     "name": "Fire Emblem Wiki",
     "home": "https://fireemblemwiki.org/wiki/Main_Page",
@@ -61,12 +60,12 @@
       "fzero",
       "f-zero"
     ],
-    "banner": "default",
+    "banner": "parallel",
     "group": "NIWA",
     "name": "F-Zero Wiki",
-    "home": "https://mutecity.org/wiki/F-Zero_Wiki",
+    "home": "https://fzero.wiki/wiki/F-Zero_Wiki",
     "logo": "https://niwanetwork.org/images/logos/fzerowiki.png",
-    "description": "<p>Founded on Wikia in November 2007, F-Zero Wiki became independent with NIWA&#x27;s help in 2011. F-Zero Wiki is quickly growing into the Internet&#x27;s definitive source for the world of 2200 km/h+, from pilots to machines, and is the founding part of MuteCity.org, the web&#x27;s first major F-Zero community.</p>"
+    "description": "<p>Founded on Wikia in November 2007, F-Zero Wiki became independent with NIWA&#x27;s help in 2011. F-Zero Wiki is quickly growing into the Internet&#x27;s definitive source for the world of 2200 km/h+, from pilots to machines, and is the founding part of fzero.wiki, the web&#x27;s first major F-Zero community.</p>"
   },
   {
     "wikinames": [
@@ -75,7 +74,7 @@
     "banner": "default",
     "group": "NIWA",
     "name": "Golden Sun Universe",
-    "home": "https://www.goldensunwiki.net/wiki/Main_Page",
+    "home": "https://goldensunwiki.net/wiki/Main_Page",
     "logo": "https://niwanetwork.org/images/logos/goldensununiverse.png",
     "description": "<p>Originally founded on Wikia in late 2006, Golden Sun Universe has always worked hard to meet one particular goal: to be the single most comprehensive yet accessible resource on the Internet for Nintendo&#x27;s RPG series Golden Sun. It became an independent wiki four years later. Covering characters and plot, documenting all aspects of the gameplay, featuring walkthroughs both thorough and bare-bones, and packed with all manner of odd and fascinating minutiae, Golden Sun Universe leaves no stone unturned!</p>"
   },
@@ -94,7 +93,7 @@
     "wikinames": [
       "kidicarus"
     ],
-    "banner": "default",
+    "banner": "parallel",
     "group": "NIWA",
     "name": "Icaruspedia",
     "home": "https://www.kidicaruswiki.org/wiki/Main_Page",
@@ -119,7 +118,7 @@
     "wikinames": [
       "starfox"
     ],
-    "banner": "default",
+    "banner": "parallel",
     "group": "NIWA",
     "name": "Lylat Wiki",
     "home": "https://starfoxwiki.info/wiki/Lylat_Wiki",
@@ -131,12 +130,12 @@
       "metroid",
       "themetroid"
     ],
-    "banner": "default",
+    "banner": "parallel",
     "group": "NIWA",
     "name": "Metroid Wiki",
     "home": "https://www.metroidwiki.org/wiki/Main_Page",
     "logo": "https://niwanetwork.org/images/logos/metroidwiki.png",
-    "description": "<p>Metroid Wiki, founded on January 27, 2010 by Nathanial Rumphol-Janc and Zelda Informer, is a rapidly expanding wiki that covers everything Metroid, from the games, to every suit, vehicle and weapon.</p>"
+    "description": "<p>Metroid Wiki, founded on January 27, 2010 by Nathanial Rumphol-Janc and Zelda Informer, is a independent wiki that covers everything Metroid, from the games, to every suit, vehicle and weapon.</p>"
   },
   {
     "wikinames": [
@@ -144,10 +143,10 @@
       "nintendoseries",
       "nintendogames"
     ],
-    "banner": "default",
+    "banner": "parallel",
     "group": "NIWA",
-    "name": "Nintendo Wiki",
-    "home": "http://niwanetwork.org/wiki/Main_Page",
+    "name": "NintendoWiki",
+    "home": "https://nintendowiki.net/wiki/Main_Page",
     "logo": "https://niwanetwork.org/images/logos/nintendowiki.png",
     "description": "<p>Created on May 12, 2010, NintendoWiki (N-Wiki) is a collaborative project by the NIWA team to create an encyclopedia dedicated to Nintendo, being the company around which all other NIWA content is focused. It ranges from mainstream information such as the games and people who work for the company, to the most obscure info like patents and interesting trivia.</p>"
   },
@@ -182,8 +181,8 @@
     ],
     "banner": "default",
     "group": "NIWA",
-    "name": "Pimkin Fanon",
-    "home": "https://www.pikminfanon.com/wiki/Main_Page",
+    "name": "Pikmin Fanon",
+    "home": "https://pikminfanon.com/wiki/Main_Page",
     "logo": "https://niwanetwork.org/images/logos/pikifanon.png",
     "description": "<p>Pikmin Fanon is a Pikmin wiki for fan stories (fanon). Founded back on November 1, 2008 by Rocky0718 as a part of Wikia, Pikmin Fanon has been independent since September 14, 2010. Check them out for fan created stories based around the Pikmin series.</p>"
   },
@@ -210,15 +209,6 @@
     "description": "<p>Founded on May 30, 2009, Starfy Wiki&#x27;s one goal is to become the best source on Nintendo&#x27;s elusive game series The Legendary Starfy. After gaining independence in 2011 with the help of Tappy and the wiki&#x27;s original administrative team, the wiki still hopes to achieve its goal and be the best source of Starfy info for all present and future fans.</p>"
   },
   {
-    "wikinames": [],
-    "banner": "default",
-    "group": "NIWA",
-    "name": "StrategyWiki",
-    "home": "https://www.strategywiki.org/wiki/Main_Page",
-    "logo": "https://niwanetwork.org/images/logos/strategywiki.png",
-    "description": "<p>StrategyWiki was founded in December 2005 by former member Brandon Suit with the idea that the existing strategy guides on the Internet could be improved. Three years later, in December 2008, Scott Jacobi officially established Abxy LLC for the purpose of owning and operating StrategyWiki as a community. Their vision is to bring free, collaborative video game strategy guides to the masses, including Nintendo franchise strategy guides.</p>"
-  },
-  {
     "wikinames": [
       "mario",
       "themario",
@@ -228,7 +218,7 @@
       "luigi-kart",
       "mario3"
     ],
-    "banner": "default",
+    "banner": "parallel",
     "group": "NIWA",
     "name": "Super Mario Wiki",
     "home": "https://www.mariowiki.com/",
@@ -239,7 +229,7 @@
     "wikinames": [
       "mario64"
     ],
-    "banner": "default",
+    "banner": "parallel",
     "group": "NIWA",
     "name": "Ukikipedia",
     "home": "https://ukikipedia.net/wiki/Main_Page",
@@ -250,10 +240,10 @@
     "wikinames": [
       "advancewars"
     ],
-    "banner": "default",
+    "banner": "parallel",
     "group": "NIWA",
     "name": "Wars Wiki",
-    "home": "https://www.warswiki.org/wiki/Main_Page",
+    "home": "https://warswiki.org/wiki/Main_Page",
     "logo": "https://niwanetwork.org/images/logos/warswiki.png",
     "description": "<p>Created in February 2009, Wars Wiki is a small wiki community with a large heart. Founded by JoJo and Wars Central, Wars Wiki is going strong on one of Nintendo&#x27;s lesser known franchises. Wars Wiki is keen to contribute to NIWA, and we&#x27;re proud to be able to support them. With the Wars Central community, including forums, it&#x27;s definitely worth checking out.</p>"
   },
@@ -261,10 +251,10 @@
     "wikinames": [
       "earthbound"
     ],
-    "banner": "default",
+    "banner": "parallel",
     "group": "NIWA",
     "name": "WikiBound",
-    "home": "https://www.wikibound.info/wiki/WikiBound",
+    "home": "https://wikibound.info/wiki/WikiBound",
     "logo": "https://niwanetwork.org/images/logos/wikibound.png",
     "description": "<p>Founded in early 2010 by Tacopill, WikiBound strives to create a detailed database on the Mother/EarthBound games, a quaint series only having two games officially released outside of Japan. Help spread the PK Love by editing WikiBound!</p>"
   },
@@ -272,7 +262,7 @@
     "wikinames": [
       "kirby"
     ],
-    "banner": "default",
+    "banner": "parallel",
     "group": "NIWA",
     "name": "WiKirby",
     "home": "https://wikirby.com/wiki/Kirby_Wiki",
@@ -298,7 +288,7 @@
       "zelda",
       "zelda-archive"
     ],
-    "banner": "default",
+    "banner": "parallel",
     "group": "NIWA",
     "name": "Zelda Wiki",
     "home": "https://zeldawiki.wiki/wiki/Main_Page",
@@ -309,12 +299,12 @@
     "wikinames": [
       "chrono"
     ],
-    "banner": "default",
+    "banner": "parallel",
     "group": "SEIWA",
     "name": "Chrono Wiki",
     "home": "https://www.chronowiki.org/wiki/Chrono_Wiki",
     "logo": "https://cdn.wikimg.net/en/chronowiki/images/5/59/Site-wiki.png",
-    "description": "<p>A free encyclopedia dedicated to Chrono Trigger, Chrono Cross, Radical Dreamers, and everything else related to the series. A long, rich history and a friendly, encouraging userbase makes this the best Chrono in the entire time/space continuum!</p>"
+    "description": "<p>A free encyclopedia dedicated to Chrono Trigger, Chrono Cross, Radical Dreamers, and everything else related to the series. A long, rich history and a friendly, encouraging userbase makes this the best Chrono wiki in the entire time/space continuum!</p>"
   },
   {
     "wikinames": [
@@ -344,7 +334,7 @@
     "wikinames": [
       "squareenix"
     ],
-    "banner": "default",
+    "banner": "parallel",
     "group": "SEIWA",
     "name": "Square Enix Wiki",
     "home": "https://wiki.seiwanetwork.org/wiki/Main_Page",
@@ -367,7 +357,7 @@
       "calamitymod",
       "calamity-mod"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "Calamity_Mod",
     "name": "Official Calamity Mod Wiki",
     "home": "https://calamitymod.wiki.gg/wiki/Calamity_Mod_Wiki",
@@ -417,13 +407,13 @@
     "name": "RuneScape Classic Wiki",
     "home": "https://classic.runescape.wiki/w/Main_Page",
     "logo": "https://classic.runescape.wiki/images/Wiki.png",
-    "description": "<p>The Old School RuneScape Wiki was founded on April 19, 2009. In October 2018, the RuneScape Wiki left Fandom (then Wikia), citing their apathy towards the wiki and excessive advertisements, with the RuneScape Classic Wiki following suit.</p>"
+    "description": "<p>The RuneScape Classic Wiki was founded on April 19, 2009. In October 2018, the RuneScape Wiki left Fandom (then Wikia), citing their apathy towards the wiki and excessive advertisements, with the RuneScape Classic Wiki following suit.</p>"
   },
   {
     "wikinames": [
       "astroneer"
     ],
-    "banner": "default",
+    "banner": "parallel",
     "group": "Astroneer",
     "name": "Astroneer Wiki",
     "home": "https://astroneer.wiki.gg/wiki/Astroneer_Wiki",
@@ -445,7 +435,7 @@
     "wikinames": [
       "tardis"
     ],
-    "banner": "default",
+    "banner": "parallel",
     "group": "Tardis",
     "name": "TARDIS Wiki",
     "home": "https://tardis.wiki/wiki/Doctor_Who_Wiki",
@@ -461,13 +451,13 @@
     "name": "Wizardry Wiki",
     "home": "https://wizardry.wiki.gg/wiki/Wizardry_Wiki",
     "logo": "https://wizardry.wiki.gg/images/e/e6/Site-logo.png",
-    "description": "<p>On March 21, 2023, the wiki has decided to leave and abandoning from Fandom due to numerous of issues such as intrusive advertising, long-lasting bugs, restrictions on customization, etcetera. Wizardry Wiki was officially inducted into the wiki.gg wikifarm, with all contents forked over.</p><p>The wiki has partnered with <a href=\"https://fallout.wiki/\">Independent Fallout Wiki</a> as of June 14, 2024.</p>"
+    "description": "<p>On March 21, 2023, the wiki decided to leave Fandom due to numerous issues such as intrusive advertising, long-lasting bugs, and restrictions on customization. Wizardry Wiki was officially inducted into the wiki.gg wikifarm, with all content forked over.</p><p>The wiki has partnered with <a href=\"https://fallout.wiki/\">Independent Fallout Wiki</a> as of June 14, 2024.</p>"
   },
   {
     "wikinames": [
       "jackryan"
     ],
-    "banner": "default",
+    "banner": "parallel",
     "group": "GWN",
     "name": "Tom Clancy Wiki",
     "home": "https://tomclancy.wiki.gg/wiki/Tom_Clancy_Wiki",
@@ -481,7 +471,7 @@
     "banner": "default",
     "group": "GWN",
     "name": "Hollow Knight Wiki",
-    "home": "https://hollowknight.wiki/wiki/Main_Page",
+    "home": "https://hollowknight.wiki/w/Main_Page",
     "logo": "https://gamingwikinetwork.org/images/logos/hollowknight.png",
     "description": "<p>We are an independently hosted wiki for the games Hollow Knight and Hollow Knight: Silksong, created by fans, for fans. The wiki is a fork of the FANDOM Hollow Knight Wiki and was officially unveiled on October 31, 2023.</p>"
   },
@@ -490,7 +480,7 @@
       "hellokitty",
       "sanrio"
     ],
-    "banner": "default",
+    "banner": "parallel",
     "group": "GWN",
     "name": "Sanrio Wiki",
     "home": "https://sanriowiki.com/wiki/Sanrio_Wiki",
@@ -524,7 +514,7 @@
     "wikinames": [
       "granblue"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Granblue Fantasy Wiki",
     "home": "https://gbf.wiki/",
@@ -535,7 +525,7 @@
     "wikinames": [
       "hellmet-roblox"
     ],
-    "banner": "empty",
+    "banner": "parallel",
     "group": "empty",
     "name": "HELLMET Wiki",
     "home": "https://hellmet.miraheze.org/wiki/Main_Page",
@@ -547,11 +537,11 @@
       "rain-web-comic"
     ],
     "banner": "default",
-    "group": "empty",
+    "group": "Rainverse",
     "name": "Rainverse Wiki",
     "home": "https://rainverse.wiki/wiki/Main_Page",
     "logo": "https://static.miraheze.org/rainversewiki/2/2c/Rain_comic_cover.png",
-    "description": "<p>We have a newly-migrated Rainverse Wiki which escaped from Fandom! Rain is the comic that helped me figure out my gender, so I am really glad to have a wiki on a non-evil host.</p><p>Please stop using the abandoned copy of Rain Wiki on Fandom. Fandom is still &quot;training&quot; a generator which adds procedurally-generated bullshit to articles, with no way for users to remove or correct it, and they&#x27;re demanding volunteer wiki admins waste time &quot;vetting&quot; the procedurally-generated BS for accuracy. As Jocelyn herself said, &quot;fuck Fandom forever.&quot;</p><p>If you are interested, please add more articles related to other Rainverse stories.</p>"
+    "description": "<p>Rainverse Wiki is an independent wiki hosted on Miraheze covering the webcomic Rain and related Rainverse stories, forked from Fandom in April 2024.</p>"
   },
   {
     "wikinames": [
@@ -579,9 +569,9 @@
     "wikinames": [
       "aether"
     ],
-    "banner": "empty",
+    "banner": "parallel",
     "group": "empty",
-    "name": "Aether Wiki",
+    "name": "Aether Project Wiki",
     "home": "https://aether.wiki.gg/wiki/Aether_Wiki",
     "logo": null,
     "description": ""
@@ -590,7 +580,7 @@
     "wikinames": [
       "before-darkness-falls"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Before Darkness Falls Wiki",
     "home": "https://beforedarknessfalls.wiki.gg/wiki/Before_Darkness_Falls_Wiki",
@@ -602,7 +592,7 @@
       "chivalry",
       "chivalry2"
     ],
-    "banner": "empty",
+    "banner": "parallel",
     "group": "empty",
     "name": "Official Chivalry Wiki",
     "home": "https://chivalry.wiki.gg/wiki/Chivalry_Wiki",
@@ -613,7 +603,7 @@
     "wikinames": [
       "clockup"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "CLOCKUP WIKI",
     "home": "https://en.clockup.wiki/wiki/Main_Page",
@@ -624,7 +614,7 @@
     "wikinames": [
       "half-life"
     ],
-    "banner": "empty",
+    "banner": "parallel",
     "group": "empty",
     "name": "Combine OverWiki",
     "home": "https://combineoverwiki.net/wiki/Main_Page",
@@ -635,7 +625,7 @@
     "wikinames": [
       "coromon"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Coromon Wiki",
     "home": "https://coromon.wiki.gg/wiki/Coromon_Wiki",
@@ -646,7 +636,7 @@
     "wikinames": [
       "cosmoteer"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Cosmoteer Wiki",
     "home": "https://cosmoteer.wiki.gg/wiki/Cosmoteer_Wiki",
@@ -657,9 +647,9 @@
     "wikinames": [
       "criticalrole"
     ],
-    "banner": "empty",
+    "banner": "parallel",
     "group": "empty",
-    "name": "Encylopedia Exandria",
+    "name": "Encyclopedia Exandria",
     "home": "https://criticalrole.miraheze.org/wiki/Main_Page",
     "logo": null,
     "description": ""
@@ -668,7 +658,7 @@
     "wikinames": [
       "cuphead"
     ],
-    "banner": "empty",
+    "banner": "parallel",
     "group": "empty",
     "name": "Cuphead Wiki",
     "home": "https://cuphead.wiki.gg/wiki/Cuphead_Wiki",
@@ -679,7 +669,7 @@
     "wikinames": [
       "darkdeity"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Dark Deity Wiki",
     "home": "https://darkdeity.wiki.gg/wiki/Dark_Deity_Wiki",
@@ -690,7 +680,7 @@
     "wikinames": [
       "deeprockgalactic"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Deep Rock Galactic Wiki",
     "home": "https://deeprockgalactic.wiki.gg/wiki/Deep_Rock_Galactic_Wiki",
@@ -701,7 +691,7 @@
     "wikinames": [
       "doom"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "DoomWiki.org",
     "home": "https://doomwiki.org/wiki/Entryway",
@@ -712,7 +702,7 @@
     "wikinames": [
       "dreamscaper"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Official Dreamscaper Wiki",
     "home": "https://dreamscaper.wiki.gg/wiki/Dreamscaper_Wiki",
@@ -723,7 +713,7 @@
     "wikinames": [
       "elderscrolls"
     ],
-    "banner": "empty",
+    "banner": "parallel",
     "group": "empty",
     "name": "UESP",
     "home": "https://en.uesp.net/wiki/Main_Page",
@@ -736,18 +726,19 @@
       "exit-the-gungeon",
       "enter-the-gungeon-archive"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
-    "name": "Official Enter The Gungeon Wiki",
+    "name": "Official Enter the Gungeon Wiki",
     "home": "https://enterthegungeon.wiki.gg/wiki/Enter_the_Gungeon_Wiki",
     "logo": "https://enterthegungeon.wiki.gg/images/e/e6/Site-logo.png",
     "description": ""
   },
   {
     "wikinames": [
-      "fiend-folio"
+      "fiend-folio",
+      "fiend-folio-afterbirth"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Official Fiend Folio Wiki",
     "home": "https://fiendfolio.wiki.gg/wiki/Fiend_Folio_Wiki",
@@ -758,7 +749,7 @@
     "wikinames": [
       "foxhole"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Foxhole Wiki",
     "home": "https://foxhole.wiki.gg/wiki/Foxhole_Wiki",
@@ -769,7 +760,7 @@
     "wikinames": [
       "have-a-nice-death"
     ],
-    "banner": "empty",
+    "banner": "parallel",
     "group": "empty",
     "name": "Have a Nice Death Wiki",
     "home": "https://haveanicedeath.wiki.gg/wiki/Have_a_Nice_Death_Wiki",
@@ -781,7 +772,7 @@
       "jojo",
       "jojos"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "JoJo's Bizarre Encyclopedia",
     "home": "https://jojowiki.com/",
@@ -792,7 +783,7 @@
     "wikinames": [
       "legiontd2"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Legion TD 2 Wiki",
     "home": "https://legiontd2.wiki.gg/wiki/Legion_TD_2_Wiki",
@@ -803,7 +794,7 @@
     "wikinames": [
       "noita"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Noita Wiki",
     "home": "https://noita.wiki.gg/wiki/Noita_Wiki",
@@ -814,7 +805,7 @@
     "wikinames": [
       "pathofexile"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Official Path of Exile Wiki",
     "home": "https://www.poewiki.net/wiki/Path_of_Exile_Wiki",
@@ -825,10 +816,10 @@
     "wikinames": [
       "projectarrhythmia"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
-    "name": "Project Arrhythmia Wiki",
-    "home": "https://projectarrhythmia.wiki.gg/wiki/Project_Arrhythmia_Wiki",
+    "name": "Afterbeat Wiki",
+    "home": "https://afterbeat.wiki.gg/wiki/Afterbeat_Wiki",
     "logo": null,
     "description": ""
   },
@@ -836,7 +827,7 @@
     "wikinames": [
       "sandsofaura"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Official Sands of Aura Wiki",
     "home": "https://sandsofaura.wiki.gg/wiki/Sands_of_Aura_Wiki",
@@ -847,7 +838,7 @@
     "wikinames": [
       "seaofthieves"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Official Sea of Thieves Wiki",
     "home": "https://seaofthieves.wiki.gg/wiki/Sea_of_Thieves",
@@ -858,7 +849,7 @@
     "wikinames": [
       "sonsoftheforest"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Sons of the Forest Wiki",
     "home": "https://sonsoftheforest.wiki.gg/wiki/Sons_of_the_Forest_Wiki",
@@ -869,10 +860,10 @@
     "wikinames": [
       "stardewvalley"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Official Stardew Valley Wiki",
-    "home": "https://www.stardewvalleywiki.com/Stardew_Valley_Wiki",
+    "home": "https://stardewvalleywiki.com/Stardew_Valley_Wiki",
     "logo": null,
     "description": ""
   },
@@ -880,7 +871,7 @@
     "wikinames": [
       "steamworld"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Official SteamWorld Wiki",
     "home": "https://steamworld.wiki.gg/wiki/SteamWorld_Wiki",
@@ -891,7 +882,7 @@
     "wikinames": [
       "teamfortress"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Official Team Fortress Wiki",
     "home": "https://wiki.teamfortress.com/wiki/Main_Page",
@@ -902,7 +893,7 @@
     "wikinames": [
       "temtem"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Official Temtem Wiki",
     "home": "https://temtem.wiki.gg/wiki/Temtem_Wiki",
@@ -913,7 +904,7 @@
     "wikinames": [
       "terrariamods"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Official Terraria Mods Wiki",
     "home": "https://terrariamods.wiki.gg/wiki/Terraria_Mods_Wiki",
@@ -924,7 +915,7 @@
     "wikinames": [
       "thoriummod"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Official Thorium Mod Wiki",
     "home": "https://thoriummod.wiki.gg/wiki/Thorium_Mod_Wiki",
@@ -935,9 +926,9 @@
     "wikinames": [
       "totherescue"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
-    "name": "To The Rescue!",
+    "name": "To The Rescue! Wiki",
     "home": "https://totherescue.wiki.gg/wiki/To_The_Rescue%21_Wiki",
     "logo": null,
     "description": ""
@@ -946,7 +937,7 @@
     "wikinames": [
       "touhou"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Touhou Wiki",
     "home": "https://en.touhouwiki.net/wiki/Touhou_Wiki",
@@ -957,7 +948,7 @@
     "wikinames": [
       "undermine"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Official UnderMine Wiki",
     "home": "https://undermine.wiki.gg/wiki/UnderMine_Wiki",
@@ -968,10 +959,10 @@
     "wikinames": [
       "undertaleyellow"
     ],
-    "banner": "empty",
+    "banner": "parallel",
     "group": "empty",
     "name": "Undertale Yellow Wiki",
-    "home": "https://undertaleyellow.wiki.gg/wiki/Undetale_Yellow_Wiki",
+    "home": "https://undertaleyellow.wiki.gg/wiki/Undertale_Yellow_Wiki",
     "logo": null,
     "description": ""
   },
@@ -980,7 +971,7 @@
       "westofloathing",
       "loathing"
     ],
-    "banner": "empty",
+    "banner": "parallel",
     "group": "empty",
     "name": "Wiki of Loathing",
     "home": "https://loathing.wiki.gg/wiki/Wiki_of_Loathing",
@@ -991,7 +982,7 @@
     "wikinames": [
       "willyousnail"
     ],
-    "banner": "empty",
+    "banner": "parallel",
     "group": "empty",
     "name": "Official Will You Snail Wiki",
     "home": "https://willyousnail.wiki.gg/wiki/Will_You_Snail_Wiki",
@@ -1003,23 +994,22 @@
       "yumenikki",
       "yume-nikki-dream-diary"
     ],
-    "banner": "empty",
+    "banner": "default",
     "group": "empty",
     "name": "Yume Wiki",
     "home": "https://yume.wiki/Main_Page",
     "logo": null,
     "description": ""
+  },
+  {
+    "wikinames": [
+      "warframe"
+    ],
+    "banner": "default",
+    "group": "Warframe",
+    "name": "Official WARFRAME Wiki",
+    "home": "https://wiki.warframe.com/w/Main_Page",
+    "logo": null,
+    "description": "<p>The English WARFRAME Wiki moved from Fandom in January 2025. It is now hosted by Weird Gloop with official support from Digital Extremes.</p>"
   }
-,
-{
-  "wikinames": [
-    "warframe"
-  ],
-  "banner": "default",
-  "group": "Warframe",
-  "name": "Official WARFRAME Wiki",
-  "home": "https://wiki.warframe.com/w/Main_Page",
-  "logo": null,
-  "description": "<p>The English WARFRAME Wiki moved from Fandom in January 2025. It is now hosted by Weird Gloop with official support from Digital Extremes.</p>"
-}
 ]

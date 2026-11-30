@@ -57,10 +57,10 @@ func TestParallelAndRedirectNoticesRemainCompact(t *testing.T) {
 			t.Errorf("parallel missing %q", want)
 		}
 	}
-	redirect := externalWikiNotice(Options{Wiki: "calamitymod", Title: "Item"})
-	for _, want := range []string{`class="niwa__go"`, `<details class="niwa__details">`, "Take me there!", `niwa__notice--alt`} {
-		if !strings.Contains(redirect, want) {
-			t.Errorf("redirect missing %q", want)
+	calamity := externalWikiNotice(Options{Wiki: "calamitymod", Title: "Item"})
+	for _, want := range []string{`class="niwa__summary"`, `class="niwa__go"`, `<details class="niwa__details">`, "Official Calamity Mod Wiki has its own website separate from Fandom."} {
+		if !strings.Contains(calamity, want) {
+			t.Errorf("calamity missing %q", want)
 		}
 	}
 }
