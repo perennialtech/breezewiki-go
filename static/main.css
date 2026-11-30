@@ -1003,3 +1003,21 @@ html:has(.bw-header) {
         animation: none;
     }
 }
+
+.bw-user-nav {
+    margin: 0 0 1em;
+    padding: 0.5em 0.75em;
+    border-bottom: 1px solid var(--theme-border-color, #ccc);
+}
+.bw-wall-thread {
+    margin-bottom: 1.25em;
+    padding-bottom: 1em;
+    border-bottom: 1px solid var(--theme-border-color, #ccc);
+}
+.bw-wall-thread h3 {
+    margin: 0 0 0.4em;
+}
+.bw-wall-thread__replies {
+    margin: 0.5em 0 0;
+    font-size: 0.92em;
+}

@@ -182,3 +182,48 @@ func TestReadViewNavigationAndMediaWikiViews(t *testing.T) {
 		}
 	}
 }
+
+func TestMessageWallAndUserNavigation(t *testing.T) {
+	s, _ := mockServer(t, map[string]string{"feature_jsonp::enabled": "false"}, func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch {
+		case q.Get("list") == "users" && q.Get("ususers") == "MartinZ02":
+			_, _ = io.WriteString(w, `{"query":{"users":[{"userid":29389294,"name":"MartinZ02"}]}}`)
+		case q.Get("controller") == "MessageWall" && q.Get("method") == "getThreads" && q.Get("wallOwnerId") == "29389294":
+			_, _ = io.WriteString(w, `{"_links":{"next":[{"href":"/next"}]},"_embedded":{"threads":[{"id":"4400000000000534956","title":"Edit discussion","postCount":2,"createdBy":{"name":"ErielVanya"},"creationDate":{"epochSecond":1783527836},"jsonModel":"{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Hello from wall\"}]}]}"}]}}`)
+		case q.Get("controller") == "MessageWall" && q.Get("method") == "getThread" && q.Get("threadId") == "4400000000000534956":
+			_, _ = io.WriteString(w, `{"id":"4400000000000534956","firstPostId":"10","title":"Edit discussion","createdBy":{"name":"ErielVanya"},"creationDate":{"epochSecond":1783527836},"jsonModel":"{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Opening post\"}]}]}","_embedded":{"doc:posts":[{"id":"10","createdBy":{"name":"ErielVanya"},"jsonModel":"{}"},{"id":"11","createdBy":{"name":"MartinZ02"},"creationDate":{"epochSecond":1783528000},"jsonModel":"{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Reply text\"}]}]}"}]}}`)
+		case q.Get("action") == "parse" && q.Get("page") == "User:MartinZ02":
+			_, _ = io.WriteString(w, `{"parse":{"title":"User:MartinZ02","text":"<p>Bio text</p>"}}`)
+		default:
+			upstreamAPI(w, r)
+		}
+	})
+
+	wall := response(s, "GET", "/genshin-impact/wiki/Message_Wall:MartinZ02", nil, nil)
+	for _, want := range []string{
+		"Message Wall:MartinZ02", "Edit discussion", "Hello from wall", "ErielVanya",
+		`href="/genshin-impact/wiki/Message_Wall:MartinZ02?threadId=4400000000000534956"`,
+		`href="/genshin-impact/wiki/Message_Wall:MartinZ02?page=1"`,
+		`href="/genshin-impact/wiki/User:MartinZ02"`,
+		`href="/genshin-impact/wiki/Special:Contributions/MartinZ02"`,
+	} {
+		if wall.Code != 200 || !strings.Contains(wall.Body.String(), want) {
+			t.Errorf("Message_Wall list %d missing %q", wall.Code, want)
+		}
+	}
+
+	thread := response(s, "GET", "/genshin-impact/wiki/Message_Wall:MartinZ02?threadId=4400000000000534956", nil, nil)
+	for _, want := range []string{"Opening post", "Reply text", "All messages on MartinZ02&#39;s wall"} {
+		if thread.Code != 200 || !strings.Contains(thread.Body.String(), want) {
+			t.Errorf("Message_Wall thread %d missing %q", thread.Code, want)
+		}
+	}
+
+	userPage := response(s, "GET", "/genshin-impact/wiki/User:MartinZ02", nil, nil)
+	for _, want := range []string{"Bio text", `class="bw-user-nav"`, `href="/genshin-impact/wiki/Message_Wall:MartinZ02"`} {
+		if userPage.Code != 200 || !strings.Contains(userPage.Body.String(), want) {
+			t.Errorf("User page %d missing %q", userPage.Code, want)
+		}
+	}
+}

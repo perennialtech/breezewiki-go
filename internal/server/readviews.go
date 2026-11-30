@@ -36,8 +36,10 @@ func (s *Server) readView(w http.ResponseWriter, r *http.Request, wiki, lang, pa
 		s.pageInfo(w, r, wiki, lang, page, source)
 	case q.Get("action") == "raw" || q.Get("oldid") != "" && (q.Get("action") == "" || q.Get("action") == "view"):
 		s.revisionViewWithID(w, r, wiki, lang, page, source, requestParam(r, "oldid"), requestParam(r, "action") == "raw")
+	case strings.HasPrefix(page, "Message_Wall:"):
+		s.messageWall(w, r, wiki, lang, page, source)
 	case q.Get("action") != "" && q.Get("action") != "view",
-		q.Has("commentId"), strings.HasPrefix(page, "Message_Wall:"),
+		q.Has("commentId"),
 		strings.HasPrefix(page, "Map:"), special == "Special:UserLogin",
 		special == "Special:CreateAccount", special == "Special:Preferences",
 		special == "Special:CreatePage":
@@ -214,6 +216,10 @@ func (s *Server) revisionList(w http.ResponseWriter, r *http.Request, wiki, lang
 		list = revisions(data)
 	}
 	var b strings.Builder
+	if mode == "usercontribs" {
+		user := strings.ReplaceAll(strings.TrimPrefix(page, "Special:Contributions/"), "_", " ")
+		b.WriteString(userNavHTML(wiki, lang, user, "contribs"))
+	}
 	b.WriteString(`<ul class="bw-revisions">`)
 	for _, item := range list {
 		name := fandom.String(item, "title")

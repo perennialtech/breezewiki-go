@@ -160,6 +160,9 @@ func (s *Server) renderArticle(w http.ResponseWriter, r *http.Request, wiki, lan
 			title = strings.ReplaceAll(page, "_", " ")
 		}
 		content = fandom.ParseText(p)
+		if u, ok := strings.CutPrefix(title, "User:"); ok && !strings.Contains(u, "/") {
+			content = userNavHTML(wiki, lang, u, "user") + content
+		}
 		head = fandom.String(p, "parse", "headhtml")
 		if categories := asList(fandom.Value(p, "parse", "categories")); len(categories) > 0 {
 			var b strings.Builder
