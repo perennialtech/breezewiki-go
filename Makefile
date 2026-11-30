@@ -1,9 +1,15 @@
-.PHONY: ci test build generate-config-examples check-config-examples
+.PHONY: ci gate test test-e2e build generate-config-examples check-config-examples
 ci: test build check-config-examples
+
+gate:
+	@$(MAKE) -j2 --output-sync=target ci test-e2e
 
 test:
 	go test ./...
 	go vet ./...
+
+test-e2e:
+	./e2e/run.sh $(ARGS)
 
 build:
 	go build ./...

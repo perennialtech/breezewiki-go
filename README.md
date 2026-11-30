@@ -97,6 +97,11 @@ Run `make ci` for `go test ./...`, `go vet ./...`, and `go build ./...`;
 `go test -race ./...` also passes. Integration tests use a local mock
 MediaWiki API to verify pages, search, and static resources.
 
+Run `make test-e2e` to exercise real wiki routes end to end against a local
+fixture upstream across Chromium, Firefox, and WebKit, or `make gate` to run
+both `make ci` and `make test-e2e`. For fast iteration on a single engine, pass
+Playwright flags via `ARGS`, for example `make test-e2e ARGS="--project=chromium -x"`.
+
 This is a language rewrite, not a byte-identical Racket port. Go's HTML5
 parser can differ on malformed markup, and Racket's development hot-reload
 workflow is replaced by building and rerunning the Go binary.
